@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/designsystem/colors.dart';
 import '../../core/routes/orientation_route_observer.dart';
+import '../../core/services/ad_service.dart';
 import '../../core/widgets/app_showcase.dart';
 import 'editor_controller.dart';
 import 'widgets/editor_bottom_dock.dart';
@@ -81,6 +82,12 @@ class _EditorScreenState extends State<EditorScreen> {
     AppShowcase.dismiss();
     // Force portrait orientation immediately when leaving the editor
     OrientationRouteObserver.lockPortrait();
+    // A site created this session queued its ad for now, after the user has
+    // seen and edited it, rather than before they ever saw the result.
+    Future.delayed(
+      const Duration(milliseconds: 600),
+      AdService.instance.showDeferredVideoAd,
+    );
     super.dispose();
   }
 

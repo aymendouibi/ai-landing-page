@@ -52,8 +52,8 @@ Use these links when filling out your store listings, **Data Safety** form, and 
 ## 🛠️ Developer & Admin Endpoints
 
 - **Admin Portal Login:** https://www.ai-landing-page.xyz/admin/login
-- **API Health Check:** https://www.ai-landing-page.xyz/api/v1/health
-- **Templates API:** https://www.ai-landing-page.xyz/api/v1/templates
+- **API Health Check:** https://api.ai-landing-page.xyz/api/v1/health *(also answers on `www`)*
+- **Templates API:** https://api.ai-landing-page.xyz/api/v1/templates
 - **Mobile Ad Network Crawlers:** https://www.ai-landing-page.xyz/app-ads.txt
 - **Android App Links (Digital Asset Links):** https://www.ai-landing-page.xyz/.well-known/assetlinks.json
 
@@ -62,5 +62,7 @@ Use these links when filling out your store listings, **Data Safety** form, and 
 ## 📦 Source Code & Hosting Infrastructure
 
 - **GitHub Repository:** https://github.com/aymendouibi/ai-landing-page
-- **Render Backend Host:** `ai-builder-api.onrender.com`
-- **Domain DNS / Edge Proxy:** Cloudflare
+- **Render Backend Host:** `ai-builder-api.onrender.com` (serves both `www.` and `api.ai-landing-page.xyz`)
+- **Domain DNS:** Spaceship (`ns1/ns2.nameslink.com`)
+- **Edge:** Render's Cloudflare-fronted edge (responses show `server: cloudflare`; there is no Cloudflare account for this domain)
+- **Database & File Storage:** Neon (Postgres + S3 `assets` bucket, eu-central-1)

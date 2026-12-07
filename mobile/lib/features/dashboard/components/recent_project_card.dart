@@ -54,6 +54,11 @@ class RecentProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Keep preview text readable on the site's own background (dark themes too).
+    final bool darkCanvas = item.bgCanvasColor.computeLuminance() < 0.4;
+    final Color inkColor = darkCanvas ? const Color(0xFFF4F4F5) : const Color(0xFF1E1E24);
+    final Color mutedInk = darkCanvas ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
+
     return GestureDetector(
       onTap: onClick,
       child: SizedBox(
@@ -104,7 +109,7 @@ class RecentProjectCard extends StatelessWidget {
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.bold,
                                   fontFamily: item.isSerif ? 'serif' : null,
-                                  color: const Color(0xFF1E1E24),
+                                  color: inkColor,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -120,7 +125,7 @@ class RecentProjectCard extends StatelessWidget {
                                   width: 14,
                                   height: 1.6,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF1E1E24),
+                                    color: inkColor,
                                     borderRadius: BorderRadius.circular(1),
                                   ),
                                 ),
@@ -129,7 +134,7 @@ class RecentProjectCard extends StatelessWidget {
                                   width: 14,
                                   height: 1.6,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF1E1E24),
+                                    color: inkColor,
                                     borderRadius: BorderRadius.circular(1),
                                   ),
                                 ),
@@ -145,7 +150,7 @@ class RecentProjectCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 8.5,
                             fontWeight: FontWeight.w600,
-                            color: item.categoryColor ?? const Color(0xFF64748B),
+                            color: item.categoryColor ?? mutedInk,
                             letterSpacing: 0.2,
                           ),
                           maxLines: 1,
@@ -161,7 +166,7 @@ class RecentProjectCard extends StatelessWidget {
                             fontWeight: FontWeight.bold,
                             height: 1.15,
                             fontFamily: item.isSerif ? 'serif' : null,
-                            color: const Color(0xFF1E1E24),
+                            color: inkColor,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -171,10 +176,10 @@ class RecentProjectCard extends StatelessWidget {
                         // Body Paragraph
                         Text(
                           item.body,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 9.5,
                             height: 1.3,
-                            color: Color(0xFF71717A),
+                            color: mutedInk,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

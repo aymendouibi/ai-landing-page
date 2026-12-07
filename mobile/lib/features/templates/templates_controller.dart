@@ -326,7 +326,7 @@ class TemplatesController extends GetxController {
       AppSnackbar.success('templates_created_success'.tr);
 
       await SessionManager.recordRecentWebsite(site.id);
-      AdService.instance.showVideoAd(adTag: 'create_template_website');
+      AdService.instance.deferVideoAd(adTag: 'create_template_website');
       Get.offNamed(AppRoutes.editor, arguments: {'websiteId': site.id});
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {

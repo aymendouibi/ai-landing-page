@@ -41,6 +41,7 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--color-text-primary);
   line-height: 1.2;
   font-weight: 700;
+  white-space: pre-line;
 }
 
 a {
@@ -194,6 +195,7 @@ img {
 }
 
 .text-lead {
+  white-space: pre-line;
   font-size: 1.25rem;
   line-height: 1.5;
   color: var(--color-text-secondary);

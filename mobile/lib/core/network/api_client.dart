@@ -1,3 +1,4 @@
+import 'package:get/get.dart';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:typed_data';
@@ -88,6 +89,36 @@ class ApiClient {
         data['message'] ?? 'Login failed (${response.statusCode})',
       );
     }
+  }
+
+  /// Asks the backend to email a password reset link. Returns the server's
+  /// message; throws with the server's message on failure (e.g. mail unavailable).
+  static Future<String> forgotPassword(String email) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/v1/auth/forgot-password'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({'email': email}),
+    );
+
+    Map<String, dynamic> data = {};
+    try {
+      data = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {}
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return data['message']?.toString() ?? '';
+    }
+    if (response.statusCode == 429) {
+      throw Exception('auth_forgot_too_many'.tr);
+    }
+    if (data['code'] == 'mail_unavailable') {
+      throw Exception('auth_forgot_unavailable'.tr);
+    }
+    throw Exception(
+      data['message'] ?? 'Request failed (${response.statusCode})',
+    );
   }
 
   static Future<Map<String, dynamic>> register(
@@ -784,6 +815,8 @@ CRITICAL RULES:
     required String prompt,
     required String projectId,
     String? industry,
+    String? style,
+    String? language,
   }) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/v1/ai/generate'),
@@ -792,6 +825,8 @@ CRITICAL RULES:
         'prompt': prompt,
         'project_id': projectId,
         'industry': ?industry,
+        'style': ?style,
+        'language': ?language,
         'sync': true,
       }),
     );

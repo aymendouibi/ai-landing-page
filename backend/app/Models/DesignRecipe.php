@@ -34,7 +34,7 @@ class DesignRecipe extends Model
 
     public static function findByIndustry(string $industry): ?self
     {
-        return static::where('industry', $industry)
+        return static::whereRaw('LOWER(industry) = ?', [mb_strtolower($industry)])
             ->where('is_active', true)
             ->first();
     }

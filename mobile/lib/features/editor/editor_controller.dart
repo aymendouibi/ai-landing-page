@@ -117,7 +117,7 @@ class EditorController extends GetxController {
   final selectedFontPreset = 'Serif'.obs;
 
   // AI prompt state & Before/After Review (Images 3 & 4)
-  final aiPromptPlaceholder = 'Ask AI to change your site'.obs;
+  final aiPromptPlaceholder = 'editor_ask_ai_site'.tr.obs;
   final aiPromptController = TextEditingController();
   final isAiEditing = false.obs;
 
@@ -478,7 +478,7 @@ class EditorController extends GetxController {
               } else if (action == 'FOCUS_AI_PROMPT') {
                 final payload = data['payload'] as Map<String, dynamic>?;
                 final ctx = payload?['context'] as String? ?? 'element';
-                aiPromptPlaceholder.value = 'Ask AI about this ${ctx.toLowerCase()}';
+                aiPromptPlaceholder.value = 'editor_ask_ai_element'.tr;
               } else if (action == 'MOVE_SECTION_UP') {
                 final secId = data['payload']?['sectionId'] as String?;
                 if (secId != null) moveSection(secId, 'up');
@@ -529,6 +529,9 @@ class EditorController extends GetxController {
       final rawDoc = (currentRev?['document'] as Map<String, dynamic>?) ??
           (website['document'] as Map<String, dynamic>?);
       document.value = rawDoc;
+      // Highlight the palette the site actually uses; '' means a custom palette.
+      selectedColorPreset.value = '';
+      selectedColorPreset.value = getPaletteNameForDoc(rawDoc);
 
       _autoSelectInitialElement();
       syncDocumentToWebView();
@@ -611,10 +614,10 @@ class EditorController extends GetxController {
         selectedSectionId.value = secId;
         selectedElementContext.value = 'Heading in $comp';
         selectedElementKey.value = 'headline';
-        textController.text = props['headline'] ?? props['title'] ?? '';
-        subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+        textController.text = _editableText(props['headline'] ?? props['title'] ?? '');
+        subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
         selectedElementSize.value = props['headlineSize'] ?? 'Large';
-        aiPromptPlaceholder.value = 'Ask AI about this ${comp.toLowerCase()}';
+        aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
       } else {
         selectedTab.value = 0;
         SessionManager.hasSeenEditorShowcase().then((seen) {
@@ -622,7 +625,7 @@ class EditorController extends GetxController {
             isPanelOpen.value = true;
           }
         });
-        aiPromptPlaceholder.value = 'Ask AI to change your site';
+        aiPromptPlaceholder.value = 'editor_ask_ai_site'.tr;
       }
     }
   }
@@ -653,11 +656,12 @@ class EditorController extends GetxController {
     selectedSectionId.value = sectionId;
     selectedElementKey.value = elementKey;
     selectedElementContext.value = elementName;
-    textController.text = text;
+    textController.text = _editableText(text);
     selectedElementSize.value = size;
 
-    final typeLabel = elementKey == 'headline' ? 'heading' : (elementKey == 'subheadline' ? 'text' : 'element');
-    aiPromptPlaceholder.value = 'Ask AI about this $typeLabel';
+    aiPromptPlaceholder.value = elementKey == 'headline'
+        ? 'editor_ask_ai_heading'.tr
+        : (elementKey == 'subheadline' ? 'editor_ask_ai_text'.tr : 'editor_ask_ai_element'.tr);
   }
 
   void onSectionSelected(Map<String, dynamic>? payload) {
@@ -667,7 +671,7 @@ class EditorController extends GetxController {
     _populateSectionInputs(sectionId);
 
     final comp = (payload?['component'] as String? ?? 'section').toLowerCase();
-    aiPromptPlaceholder.value = 'Ask AI about this $comp';
+    aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
 
     selectedTab.value = 1;
     isPanelOpen.value = true;
@@ -791,45 +795,45 @@ class EditorController extends GetxController {
             } else if (compName == 'products' || compName == 'store' || compName == 'product_grid') {
               selectedElementContext.value = 'Products';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Products';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Products');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'pricing' || compName == 'pricing_grid') {
               selectedElementContext.value = 'Pricing Plans';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Pricing';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Pricing');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'features' || compName == 'benefits') {
               selectedElementContext.value = 'Features';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Features';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Features');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'faq') {
               selectedElementContext.value = 'FAQ';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Frequently Asked Questions';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Frequently Asked Questions');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'contact' || compName == 'visit') {
               selectedElementContext.value = 'Contact Info';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Contact Us';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Contact Us');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'testimonials' || compName == 'reviews') {
               selectedElementContext.value = 'Testimonials';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Testimonials';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? 'Testimonials');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedImageProps.clear();
             } else if (compName == 'story' || compName == 'about') {
               final comp = compName.capitalizeFirst ?? 'Section';
               selectedElementContext.value = '$comp Section';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? '';
-              subheadlineController.text = props['description'] ?? props['subheadline'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? '');
+              subheadlineController.text = _editableText(props['description'] ?? props['subheadline'] ?? '');
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final img = props['image'];
@@ -847,8 +851,8 @@ class EditorController extends GetxController {
             } else if (compName == 'gallery') {
               selectedElementContext.value = 'Gallery Section';
               selectedElementKey.value = 'headline';
-              textController.text = props['title'] ?? props['headline'] ?? '';
-              subheadlineController.text = props['subtitle'] ?? props['subheadline'] ?? '';
+              textController.text = _editableText(props['title'] ?? props['headline'] ?? '');
+              subheadlineController.text = _editableText(props['subtitle'] ?? props['subheadline'] ?? '');
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final items = props['items'] as List?;
@@ -867,8 +871,8 @@ class EditorController extends GetxController {
               final comp = compName.capitalizeFirst ?? 'Section';
               selectedElementContext.value = comp;
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? '';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(props['headline'] ?? props['title'] ?? '');
+              subheadlineController.text = _editableText(props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '');
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final img = props['image'];
@@ -892,9 +896,39 @@ class EditorController extends GetxController {
   }
 
   void _pushUndoState() {
+    _lastTypingKey = null;
     if (document.value != null) {
       undoStack.add(jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>);
       redoStack.clear();
+    }
+  }
+
+  /// Stored copy may encode line breaks as <br>; edit fields show real newlines.
+  static String _editableText(dynamic value) => (value?.toString() ?? '')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
+
+  String? _lastTypingKey;
+  DateTime _lastTypingAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Typing produces one onChanged per keystroke. Snapshot only at the start of a
+  /// burst (new field, or a pause of 1.5s) so one undo reverts one edit.
+  void _pushUndoStateForTyping(String fieldKey) {
+    final now = DateTime.now();
+    final isNewBurst = _lastTypingKey != fieldKey ||
+        now.difference(_lastTypingAt) > const Duration(milliseconds: 1500);
+    if (isNewBurst) {
+      _pushUndoState();
+    }
+    _lastTypingKey = fieldKey;
+    _lastTypingAt = now;
+  }
+
+  /// After undo/redo, text fields must show the restored document, not stale input.
+  void _refreshInputsAfterHistoryChange() {
+    _lastTypingKey = null;
+    final sectionId = selectedSectionId.value;
+    if (sectionId != null) {
+      _populateSectionInputs(sectionId);
     }
   }
 
@@ -904,6 +938,7 @@ class EditorController extends GetxController {
     final prev = undoStack.removeLast();
     document.value = prev;
     syncDocumentToWebView();
+    _refreshInputsAfterHistoryChange();
     _saveCurrentDocument();
   }
 
@@ -913,6 +948,7 @@ class EditorController extends GetxController {
     final next = redoStack.removeLast();
     document.value = next;
     syncDocumentToWebView();
+    _refreshInputsAfterHistoryChange();
     _saveCurrentDocument();
   }
 
@@ -1822,8 +1858,8 @@ class EditorController extends GetxController {
     final compCapitalized = type.capitalizeFirst ?? 'Section';
     selectedElementContext.value = 'Heading in $compCapitalized';
     selectedElementKey.value = 'headline';
-    textController.text = newSec['props']['headline'] ?? newSec['props']['title'] ?? '';
-    subheadlineController.text = newSec['props']['subheadline'] ?? newSec['props']['subtitle'] ?? '';
+    textController.text = _editableText(newSec['props']['headline'] ?? newSec['props']['title'] ?? '');
+    subheadlineController.text = _editableText(newSec['props']['subheadline'] ?? newSec['props']['subtitle'] ?? '');
     selectedElementSize.value = 'Large';
 
     syncDocumentToWebView();
@@ -2286,7 +2322,7 @@ class EditorController extends GetxController {
     selectedSectionId.value = sectionId;
     _populateSectionInputs(sectionId);
     final comp = selectedSectionType.value.capitalizeFirst ?? 'Section';
-    aiPromptPlaceholder.value = 'Ask AI about this ${comp.toLowerCase()}';
+    aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
 
     // Switch to Edit tab and open panel so the user sees only this section's editor
     selectedTab.value = 1;
@@ -2345,6 +2381,7 @@ class EditorController extends GetxController {
     final doc = document.value;
     if (sectionId == null || doc == null) return;
 
+    _pushUndoStateForTyping('$sectionId:$key');
     final docCopy = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
     final pages = docCopy['pages'] as List?;
     if (pages != null && pages.isNotEmpty) {
@@ -2426,7 +2463,7 @@ class EditorController extends GetxController {
     final doc = document.value;
     if (sectionId == null || doc == null) return;
 
-    _pushUndoState();
+    _pushUndoStateForTyping('$sectionId:$key');
     final docCopy = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
     final pages = docCopy['pages'] as List?;
     if (pages != null && pages.isNotEmpty) {
@@ -2969,7 +3006,7 @@ class EditorController extends GetxController {
       selectedSectionType.value = '';
       selectedImageProps.clear();
       selectedTab.value = 0;
-      aiPromptPlaceholder.value = 'Ask AI to change your site';
+      aiPromptPlaceholder.value = 'editor_ask_ai_site'.tr;
     }
 
     syncDocumentToWebView();

@@ -83,6 +83,8 @@ class AiController extends Controller
             'project_id' => ['required', 'uuid', 'exists:projects,id'],
             'prompt' => ['required', 'string', 'min:2', 'max:2000'],
             'industry' => ['nullable', 'string', 'max:100'],
+            'style' => ['nullable', 'string', 'in:clean,bold,soft'],
+            'language' => ['nullable', 'string', 'max:40'],
             'sync' => ['nullable', 'boolean'],
         ]);
 
@@ -109,7 +111,9 @@ class AiController extends Controller
                 aiJobId: $aiJob->id,
                 prompt: $validated['prompt'],
                 projectId: $project->id,
-                industry: $validated['industry'] ?? null
+                industry: $validated['industry'] ?? null,
+                style: $validated['style'] ?? null,
+                language: $validated['language'] ?? null
             );
             $aiJob->refresh();
 
@@ -135,7 +139,9 @@ class AiController extends Controller
             aiJobId: $aiJob->id,
             prompt: $validated['prompt'],
             projectId: $project->id,
-            industry: $validated['industry'] ?? null
+            industry: $validated['industry'] ?? null,
+                style: $validated['style'] ?? null,
+                language: $validated['language'] ?? null
         );
 
         return response()->json([

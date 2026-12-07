@@ -187,6 +187,7 @@ h1, h2, h3, h4, h5, h6 {
     color: var(--text-primary);
     line-height: 1.2;
     font-weight: 700;
+    white-space: pre-line;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -465,11 +466,27 @@ JS;
 HTML;
     }
 
+    /**
+     * Templates and AI output sometimes encode line breaks as <br> tags. All text is
+     * escaped on output, so convert them to newlines; headings use white-space: pre-line.
+     */
+    protected function normalizeLineBreaks(mixed $value): mixed
+    {
+        if (is_string($value)) {
+            return preg_replace('/<br\s*\/?>/i', "\n", $value);
+        }
+        if (is_array($value)) {
+            return array_map(fn ($v) => $this->normalizeLineBreaks($v), $value);
+        }
+
+        return $value;
+    }
+
     protected function renderSection(array $section, string $siteName, ?string $websiteId): string
     {
         $id = htmlspecialchars($section['id'] ?? '', ENT_QUOTES, 'UTF-8');
         $component = $section['component'] ?? '';
-        $props = $section['props'] ?? [];
+        $props = $this->normalizeLineBreaks($section['props'] ?? []);
         $bgStyle = $section['styles']['background'] ?? 'default';
 
         switch ($component) {

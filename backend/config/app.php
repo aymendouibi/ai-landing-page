@@ -103,6 +103,9 @@ return [
 
     'key' => env('APP_KEY'),
 
+    // Shared secret for the scheduled cron webhook (POST /api/v1/cron/remind-drafts).
+    'cron_secret' => env('CRON_SECRET'),
+
     'previous_keys' => [
         ...array_filter(
             explode(',', (string) env('APP_PREVIOUS_KEYS', ''))

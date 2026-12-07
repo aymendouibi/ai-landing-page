@@ -59,7 +59,7 @@ class AssetsController extends GetxController {
           final isLive = site.status == 'published' || site.status == 'live';
           String headline = 'Crafted for Modern Growth';
           String body = 'Clean architecture, custom layout, and optimized speed.';
-          String category = isLive ? 'Published Website' : 'Draft Project';
+          String category = isLive ? 'dashboard_published_website'.tr : 'dashboard_draft_project'.tr;
           String ctaText = 'Explore work';
           String imageUrl = 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=600&q=80';
 

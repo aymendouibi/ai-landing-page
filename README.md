@@ -1,7 +1,7 @@
 # AI Landing Page
 
 A full-stack mobile-first AI website builder composed of three core services:
-1. **Backend** — Laravel 11 REST API handling authentication, document schema storage, database migrations, OpenRouter/Gemini AI endpoints, and media asset uploads.
+1. **Backend** — Laravel 13 (PHP 8.3) REST API handling authentication, document schema storage, database migrations, OpenRouter/Gemini AI endpoints, and media asset uploads.
 2. **Renderer** — Vite + React 19 interactive website canvas engine embedded in the mobile WebView.
 3. **Mobile** — Flutter application with visual editor, GetX state management, AI prompt sheet, and design inspectors.
 
@@ -9,7 +9,7 @@ A full-stack mobile-first AI website builder composed of three core services:
 
 ## Prerequisites
 
-- **PHP** >= 8.2 & **Composer**
+- **PHP** >= 8.3 & **Composer**
 - **Node.js** >= 18.x & **npm**
 - **Flutter SDK** >= 3.24.x
 - **Xcode** & iOS Simulator (or Android Studio & Emulator)
@@ -123,4 +123,6 @@ Run all tests together:
 +---------------------------+   +---------------------------+
 ```
 
-# ai-landing-page
+## Production Hosting
+
+Everything public runs on one Laravel service on **Render** (`api.` and `www.ai-landing-page.xyz`), backed by **Neon** Postgres and S3 storage. See [ARCHITECTURE.md](ARCHITECTURE.md) for hosting and DNS, and [links.md](links.md) for the live URLs.

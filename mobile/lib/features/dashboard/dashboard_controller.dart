@@ -364,8 +364,8 @@ class DashboardController extends GetxController {
       String body =
           'Clean architecture, custom layout, and optimized speed for high conversion.';
       String category = site.status == 'published'
-          ? 'Published Website'
-          : 'Draft Project';
+          ? 'dashboard_published_website'.tr
+          : 'dashboard_draft_project'.tr;
       String ctaText = 'Explore work';
       Color ctaColor = const Color(0xFF111827);
       double ctaBorderRadius = 4.0;
@@ -385,14 +385,16 @@ class DashboardController extends GetxController {
                   (sec['component'] == 'hero' || sec['type'] == 'hero')) {
                 final props = sec['props'] as Map?;
                 if (props != null) {
-                  headline =
-                      props['headline']?.toString() ??
-                      props['title']?.toString() ??
-                      headline;
-                  body =
-                      props['subheadline']?.toString() ??
-                      props['description']?.toString() ??
-                      body;
+                  headline = _plainText(
+                    props['headline']?.toString() ??
+                        props['title']?.toString() ??
+                        headline,
+                  );
+                  body = _plainText(
+                    props['subheadline']?.toString() ??
+                        props['description']?.toString() ??
+                        body,
+                  );
                   ctaText =
                       props['ctaText']?.toString() ??
                       props['cta_text']?.toString() ??
@@ -554,7 +556,7 @@ class DashboardController extends GetxController {
       );
       await SessionManager.recordRecentWebsite(newSite.id);
       await loadData();
-      AdService.instance.showVideoAd(adTag: 'create_blank_website');
+      AdService.instance.deferVideoAd(adTag: 'create_blank_website');
       openWebsite(newSite.id);
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {
@@ -589,4 +591,8 @@ class DashboardController extends GetxController {
       Get.offAllNamed(AppRoutes.auth);
     }
   }
+
+  /// Template/AI copy may contain <br> tags; previews show plain text.
+  static String _plainText(String text) =>
+      text.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 }

@@ -41,10 +41,10 @@ class TemplatesSectionHeader extends StatelessWidget {
             final countText =
                 isForYou && controller.searchQuery.value.isEmpty
                     ? (count == 1
-                          ? '1 design to make yours'
-                          : '$count designs to make yours')
+                          ? 'templates_design_count_one'.tr
+                          : 'templates_design_count_many'.trParams({'count': '$count'}))
                     : (count == 1
-                          ? '1 design found'
+                          ? 'templates_design_found_one'.tr
                           : 'templates_designs_count'.trParams({
                               'count': count.toString(),
                             }));

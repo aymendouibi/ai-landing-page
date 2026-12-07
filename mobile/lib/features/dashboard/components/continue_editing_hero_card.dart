@@ -190,8 +190,8 @@ class ContinueEditingHeroCard extends StatelessWidget {
             if (sec is Map && (sec['component'] == 'hero' || sec['type'] == 'hero')) {
               final props = sec['props'] as Map?;
               if (props != null) {
-                headline = props['headline']?.toString() ?? props['title']?.toString() ?? headline;
-                subheadline = props['subheadline']?.toString() ?? props['description']?.toString() ?? subheadline;
+                headline = _plainText(props['headline']?.toString() ?? props['title']?.toString() ?? headline);
+                subheadline = _plainText(props['subheadline']?.toString() ?? props['description']?.toString() ?? subheadline);
                 ctaText = props['ctaText']?.toString() ?? props['cta_text']?.toString() ?? ctaText;
                 final raw = props['image'] ?? props['imageUrl'] ?? props['url'];
                 if (raw is Map) {
@@ -223,6 +223,11 @@ class ContinueEditingHeroCard extends StatelessWidget {
         }
       }
     }
+
+    // Preview text must stay readable on the site's own background (dark themes too).
+    final bool darkCanvas = canvasBg.computeLuminance() < 0.4;
+    final Color inkColor = darkCanvas ? const Color(0xFFF5F1EA) : const Color(0xFF2C241E);
+    final Color mutedInk = darkCanvas ? const Color(0xFFB8AEA3) : const Color(0xFF7A6B5D);
 
     return GestureDetector(
       onTap: onOpenClick,
@@ -278,19 +283,19 @@ class ContinueEditingHeroCard extends StatelessWidget {
                                   siteName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF2C241E),
+                                    color: inkColor,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 6),
                               Row(
                                 children: [
-                                  _miniText('demo_shop'.tr),
+                                  _miniText('demo_shop'.tr, mutedInk),
                                   const SizedBox(width: 6),
-                                  _miniText('demo_visit'.tr),
+                                  _miniText('demo_visit'.tr, mutedInk),
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
@@ -321,20 +326,20 @@ class ContinueEditingHeroCard extends StatelessWidget {
                                       headline,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                         height: 1.15,
-                                        color: Color(0xFF2C241E),
+                                        color: inkColor,
                                       ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       subheadline,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 6.5,
                                         height: 1.25,
-                                        color: Color(0xFF7A6B5D),
+                                        color: mutedInk,
                                       ),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -411,14 +416,14 @@ class ContinueEditingHeroCard extends StatelessWidget {
                                   siteName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 8,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF2C241E),
+                                    color: inkColor,
                                   ),
                                 ),
                               ),
-                              const Icon(LucideIcons.menu, size: 10, color: Color(0xFF2C241E)),
+                              Icon(LucideIcons.menu, size: 10, color: inkColor),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -426,11 +431,11 @@ class ContinueEditingHeroCard extends StatelessWidget {
                             headline,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 9,
                               fontWeight: FontWeight.bold,
                               height: 1.15,
-                              color: Color(0xFF2C241E),
+                              color: inkColor,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -614,10 +619,14 @@ class ContinueEditingHeroCard extends StatelessWidget {
     );
   }
 
-  static Widget _miniText(String text) {
+  static Widget _miniText(String text, [Color color = const Color(0xFF7A6B5D)]) {
     return Text(
       text,
-      style: const TextStyle(fontSize: 7, color: Color(0xFF7A6B5D)),
+      style: TextStyle(fontSize: 7, color: color),
     );
   }
+
+  /// Template/AI copy may contain <br> tags; previews show plain text.
+  static String _plainText(String text) =>
+      text.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 }

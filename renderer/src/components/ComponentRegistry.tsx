@@ -35,6 +35,28 @@ export const COMPONENT_MAP: Record<string, React.FC<any>> = {
   image: ImageSection,
 };
 
+// Content (templates, AI output) sometimes encodes line breaks as <br> tags.
+// Text is rendered as plain text, so convert them to newlines; the CSS
+// `white-space: pre-line` on headings and copy turns those into real breaks.
+const BR_TAG = /<br\s*\/?>/gi;
+
+export const normalizeLineBreaks = <T,>(value: T): T => {
+  if (typeof value === 'string') {
+    return value.replace(BR_TAG, '\n') as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map(normalizeLineBreaks) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
+      out[key] = normalizeLineBreaks(v);
+    }
+    return out as T;
+  }
+  return value;
+};
+
 export const renderComponent = (section: SectionConfig): React.ReactNode => {
   const Component = COMPONENT_MAP[section.component];
 
@@ -49,7 +71,7 @@ export const renderComponent = (section: SectionConfig): React.ReactNode => {
   return (
     <Component
       variant={section.variant}
-      props={section.props}
+      props={normalizeLineBreaks(section.props)}
       styles={section.styles || {}}
     />
   );

@@ -141,66 +141,66 @@ class EditorEditTab extends StatelessWidget {
             ] else if (isProducts) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Section Title',
-                subtitleLabel: 'Section Subtitle',
-                titleHint: 'e.g. Our Products, Offerings...',
-                subtitleHint: 'Supporting description for products...',
+                titleLabel: 'editor_title_section'.tr,
+                subtitleLabel: 'editor_section_subtitle'.tr,
+                titleHint: 'editor_hint_title_products'.tr,
+                subtitleHint: 'editor_hint_products_desc'.tr,
               ),
               const SizedBox(height: 14),
               _ProductsEditorList(controller: controller),
             ] else if (isFeatures) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Features Title',
-                subtitleLabel: 'Features Subtitle',
-                titleHint: 'e.g. Why Choose Us...',
-                subtitleHint: 'Supporting description for features...',
+                titleLabel: 'editor_title_features'.tr,
+                subtitleLabel: 'editor_features_subtitle'.tr,
+                titleHint: 'editor_hint_title_features'.tr,
+                subtitleHint: 'editor_hint_features_desc'.tr,
               ),
               const SizedBox(height: 14),
               _FeaturesEditorList(controller: controller),
             ] else if (isFaq) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'FAQ Title',
-                subtitleLabel: 'FAQ Subtitle',
-                titleHint: 'e.g. Frequently Asked Questions...',
-                subtitleHint: 'Common answers for our customers...',
+                titleLabel: 'editor_title_faq'.tr,
+                subtitleLabel: 'editor_faq_subtitle'.tr,
+                titleHint: 'editor_hint_title_faq'.tr,
+                subtitleHint: 'editor_hint_faq_desc'.tr,
               ),
               const SizedBox(height: 14),
               _FaqEditorList(controller: controller),
             ] else if (isContact) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Contact Section Title',
+                titleLabel: 'editor_title_contact'.tr,
                 hasSubtitle: false,
-                titleHint: 'e.g. Get in Touch, Visit Us...',
+                titleHint: 'editor_hint_title_contact'.tr,
               ),
               const SizedBox(height: 14),
               _ContactEditorCard(controller: controller),
             ] else if (isTestimonials) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Testimonials Title',
-                subtitleLabel: 'Testimonials Subtitle',
-                titleHint: 'e.g. Customer Love, Reviews...',
+                titleLabel: 'editor_title_testimonials'.tr,
+                subtitleLabel: 'editor_testimonials_subtitle'.tr,
+                titleHint: 'editor_hint_title_testimonials'.tr,
               ),
               const SizedBox(height: 14),
               _TestimonialsEditorList(controller: controller),
             ] else if (isGallery) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Gallery Title',
-                subtitleLabel: 'Gallery Subtitle',
-                titleHint: 'e.g. Photo Showcase, Our Work...',
+                titleLabel: 'editor_title_gallery'.tr,
+                subtitleLabel: 'editor_gallery_subtitle'.tr,
+                titleHint: 'editor_hint_title_gallery'.tr,
               ),
               const SizedBox(height: 14),
               _GalleryEditorList(controller: controller),
             ] else if (isStats) ...[
               _SectionTitleAndSubtitleEditor(
                 controller: controller,
-                titleLabel: 'Metrics Section Title',
+                titleLabel: 'editor_title_metrics'.tr,
                 hasSubtitle: false,
-                titleHint: 'e.g. Key Numbers, Impact...',
+                titleHint: 'editor_hint_title_metrics'.tr,
               ),
               const SizedBox(height: 14),
               _StatisticsEditorList(controller: controller),
@@ -208,14 +208,14 @@ class EditorEditTab extends StatelessWidget {
               _EyebrowBadgeField(controller: controller),
               _SectionHeadlineField(
                 controller: controller,
-                label: 'Hero Headline',
+                label: 'editor_hero_headline'.tr,
               ),
               const SizedBox(height: 14),
               _SectionHeadlineSizeSelector(controller: controller),
               const SizedBox(height: 14),
               _SectionSubheadlineField(
                 controller: controller,
-                label: 'Hero Subheadline',
+                label: 'editor_hero_subheadline'.tr,
               ),
               const SizedBox(height: 14),
               _CtaEditorCard(controller: controller),
@@ -229,24 +229,24 @@ class EditorEditTab extends StatelessWidget {
               ],
               _SectionHeadlineField(
                 controller: controller,
-                label: 'Call to Action Headline',
+                label: 'editor_cta_headline'.tr,
               ),
               const SizedBox(height: 14),
               _SectionSubheadlineField(
                 controller: controller,
-                label: 'Subheadline',
+                label: 'editor_subheadline'.tr,
               ),
               const SizedBox(height: 14),
               _CtaEditorCard(controller: controller),
             ] else if (isAboutOrStory) ...[
               _SectionHeadlineField(
                 controller: controller,
-                label: 'Story Headline',
+                label: 'editor_story_headline'.tr,
               ),
               const SizedBox(height: 14),
               _SectionSubheadlineField(
                 controller: controller,
-                label: 'Story Body / Description',
+                label: 'editor_story_body'.tr,
               ),
               if (controller.selectedImageProps.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -376,16 +376,6 @@ class _SectionHeaderAndActionsCard extends StatelessWidget {
                         letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Section ID: $sectionId',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -424,22 +414,22 @@ class _SectionHeaderAndActionsCard extends StatelessWidget {
               children: [
                 _SectionHeaderActionButton(
                   icon: LucideIcons.chevronUp,
-                  label: 'Up',
+                  label: 'editor_move_up'.tr,
                   onTap: () => controller.moveSection(sectionId, 'up'),
                 ),
                 _SectionHeaderActionButton(
                   icon: LucideIcons.chevronDown,
-                  label: 'Down',
+                  label: 'editor_move_down'.tr,
                   onTap: () => controller.moveSection(sectionId, 'down'),
                 ),
                 _SectionHeaderActionButton(
                   icon: LucideIcons.copy,
-                  label: 'Duplicate',
+                  label: 'editor_duplicate'.tr,
                   onTap: () => controller.duplicateSection(sectionId),
                 ),
                 _SectionHeaderActionButton(
                   icon: LucideIcons.trash2,
-                  label: 'Delete',
+                  label: 'editor_delete'.tr,
                   isDestructive: true,
                   onTap: () => _confirmDeleteSection(
                     context,
@@ -526,10 +516,10 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
 
   const _SectionTitleAndSubtitleEditor({
     required this.controller,
-    this.titleLabel = 'Section Title',
-    this.subtitleLabel = 'Section Subtitle',
-    this.titleHint = 'Enter section heading...',
-    this.subtitleHint = 'Enter section description...',
+    this.titleLabel = 'editor_title_section',
+    this.subtitleLabel = 'editor_section_subtitle',
+    this.titleHint = 'editor_hint_section_heading',
+    this.subtitleHint = 'editor_hint_section_desc',
     this.hasSubtitle = true,
   });
 
@@ -539,7 +529,7 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          titleLabel,
+          titleLabel.tr,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -557,7 +547,7 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
           ),
           decoration: InputDecoration(
             isDense: true,
-            hintText: titleHint,
+            hintText: titleHint.tr,
             hintStyle: TextStyle(
               fontSize: 13,
               color: AppColors.inkMutedOf(context),
@@ -588,7 +578,7 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
         if (hasSubtitle) ...[
           const SizedBox(height: 12),
           Text(
-            subtitleLabel,
+            subtitleLabel.tr,
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -602,7 +592,7 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: AppColors.inkOf(context)),
             decoration: InputDecoration(
               isDense: true,
-              hintText: subtitleHint,
+              hintText: subtitleHint.tr,
               hintStyle: TextStyle(
                 fontSize: 13,
                 color: AppColors.inkMutedOf(context),
@@ -766,7 +756,7 @@ class _SectionSubheadlineField extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: AppColors.inkOf(context)),
           decoration: InputDecoration(
             isDense: true,
-            hintText: 'Enter section description or supporting copy...',
+            hintText: 'editor_hint_section_desc'.tr,
             hintStyle: TextStyle(
               fontSize: 13,
               color: AppColors.inkMutedOf(context),
@@ -1537,7 +1527,7 @@ class SizeOption extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text(
-              sizeLabel,
+              'size_${sizeLabel.toLowerCase()}'.tr,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -1816,7 +1806,7 @@ class _CtaEditorCard extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Secondary Label',
+                      hintText: 'editor_hint_secondary_label'.tr,
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: AppColors.inkMutedOf(context),
@@ -1855,7 +1845,7 @@ class _CtaEditorCard extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Secondary Link',
+                      hintText: 'editor_hint_secondary_link'.tr,
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: AppColors.inkMutedOf(context),
@@ -2058,7 +2048,7 @@ class _TestimonialsEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Customer testimonial quote...',
+                      hintText: 'editor_hint_quote'.tr,
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: AppColors.inkMutedOf(context),
@@ -2104,7 +2094,7 @@ class _TestimonialsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Author Name',
+                            hintText: 'editor_hint_author'.tr,
                             hintStyle: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.inkMutedOf(context),
@@ -2149,7 +2139,7 @@ class _TestimonialsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Role / Company',
+                            hintText: 'editor_hint_role'.tr,
                             hintStyle: TextStyle(
                               fontSize: 11.5,
                               color: AppColors.inkMutedOf(context),
@@ -2251,28 +2241,28 @@ class _WixSectionStyleToolbar extends StatelessWidget {
               children: [
                 _buildStyleChip(
                   context,
-                  'Default',
+                  'editor_bg_default'.tr,
                   bg == 'default',
                   () => controller.updateSectionStyle('background', 'default'),
                 ),
                 const SizedBox(width: 6),
                 _buildStyleChip(
                   context,
-                  'Surface',
+                  'editor_bg_surface'.tr,
                   bg == 'surface',
                   () => controller.updateSectionStyle('background', 'surface'),
                 ),
                 const SizedBox(width: 6),
                 _buildStyleChip(
                   context,
-                  'Dark',
+                  'editor_bg_dark'.tr,
                   bg == 'dark',
                   () => controller.updateSectionStyle('background', 'dark'),
                 ),
                 const SizedBox(width: 6),
                 _buildStyleChip(
                   context,
-                  'Brand',
+                  'editor_bg_brand'.tr,
                   bg == 'brand',
                   () => controller.updateSectionStyle('background', 'brand'),
                 ),
@@ -2768,7 +2758,7 @@ class _NavigationEditorCard extends StatelessWidget {
                         ),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'Label',
+                          hintText: 'editor_hint_label'.tr,
                           hintStyle: TextStyle(
                             color: AppColors.inkMutedOf(context),
                           ),
@@ -3019,7 +3009,7 @@ class _FooterEditorCard extends StatelessWidget {
                         ),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'Label',
+                          hintText: 'editor_hint_label'.tr,
                           hintStyle: TextStyle(
                             color: AppColors.inkMutedOf(context),
                           ),
@@ -3096,14 +3086,19 @@ class _ProductsEditorList extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${'editor_pricing_plans'.tr} (${items.length})',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.inkOf(context),
+              Expanded(
+                child: Text(
+                  '${'editor_pricing_plans'.tr} (${items.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkOf(context),
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: controller.addProduct,
                 child: Container(
@@ -3199,7 +3194,7 @@ class _ProductsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Product or Plan Name',
+                            hintText: 'editor_hint_product_name'.tr,
                             hintStyle: TextStyle(
                               color: AppColors.inkMutedOf(context),
                             ),
@@ -3291,7 +3286,7 @@ class _ProductsEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Short description or tier highlights...',
+                      hintText: 'editor_hint_product_desc'.tr,
                       hintStyle: TextStyle(
                         color: AppColors.inkMutedOf(context),
                       ),
@@ -3335,7 +3330,7 @@ class _ProductsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Button Text',
+                            hintText: 'editor_hint_button_text'.tr,
                             hintStyle: TextStyle(
                               color: AppColors.inkMutedOf(context),
                             ),
@@ -3379,7 +3374,7 @@ class _ProductsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Action Link',
+                            hintText: 'editor_hint_action_link'.tr,
                             hintStyle: TextStyle(
                               color: AppColors.inkMutedOf(context),
                             ),
@@ -3534,7 +3529,7 @@ class _FaqEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Enter question...',
+                      hintText: 'editor_hint_question'.tr,
                       hintStyle: TextStyle(
                         color: AppColors.inkMutedOf(context),
                       ),
@@ -3576,7 +3571,7 @@ class _FaqEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Enter helpful answer...',
+                      hintText: 'editor_hint_answer'.tr,
                       hintStyle: TextStyle(
                         color: AppColors.inkMutedOf(context),
                       ),
@@ -3807,7 +3802,7 @@ class _ContactEditorCard extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: AppColors.inkOf(context)),
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Mon - Fri: 8:00 AM - 6:00 PM',
+              hintText: 'editor_hint_hours'.tr,
               hintStyle: TextStyle(color: AppColors.inkMutedOf(context)),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -3956,7 +3951,7 @@ class _GalleryEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Image URL',
+                            hintText: 'editor_hint_image_url'.tr,
                             hintStyle: TextStyle(
                               color: AppColors.inkMutedOf(context),
                             ),
@@ -3979,7 +3974,7 @@ class _GalleryEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Caption or Alt text',
+                            hintText: 'editor_hint_caption'.tr,
                             hintStyle: TextStyle(
                               color: AppColors.inkMutedOf(context),
                             ),
@@ -4232,7 +4227,7 @@ class _UniversalWixPropsInspectorState
                                     ),
                                     decoration: InputDecoration(
                                       isDense: true,
-                                      hintText: 'Value',
+                                      hintText: 'editor_hint_value'.tr,
                                       hintStyle: TextStyle(
                                         color: AppColors.inkMutedOf(context),
                                       ),
@@ -4506,7 +4501,7 @@ class _StatisticsEditorList extends StatelessWidget {
                           ),
                           decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'Label (e.g. Active Users)',
+                            hintText: 'editor_hint_stat_label'.tr,
                             hintStyle: TextStyle(
                               fontSize: 12,
                               color: AppColors.inkMutedOf(context),
@@ -4741,7 +4736,7 @@ class _FeaturesEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Feature Title',
+                      hintText: 'editor_hint_feature_title'.tr,
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: AppColors.inkMutedOf(context),
@@ -4787,7 +4782,7 @@ class _FeaturesEditorList extends StatelessWidget {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: 'Feature description and benefits...',
+                      hintText: 'editor_hint_feature_desc'.tr,
                       hintStyle: TextStyle(
                         fontSize: 12,
                         color: AppColors.inkMutedOf(context),

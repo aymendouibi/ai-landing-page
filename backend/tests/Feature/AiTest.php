@@ -87,6 +87,10 @@ class AiTest extends TestCase
 
     public function test_ai_website_generation_synchronous(): void
     {
+        // With no templates available, generation falls back to the from-scratch pipeline.
+        \App\Models\TemplateVersion::query()->delete();
+        \App\Models\Template::query()->delete();
+
         $mockClient = Mockery::mock(OpenRouterClient::class);
 
         // 1. Business analysis
