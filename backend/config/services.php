@@ -66,7 +66,9 @@ return [
 
     'revenuecat' => [
         'webhook_authorization' => env('REVENUECAT_WEBHOOK_AUTHORIZATION', ''),
+        // Secret (sk_) API key, used to look up a user's entitlements server-side.
         'api_key' => env('REVENUECAT_API_KEY', ''),
+        'entitlement_ids' => array_filter(explode(',', env('REVENUECAT_ENTITLEMENT_IDS', 'ai_landing_page_pro,pro'))),
     ],
 
     'cloudflare' => [

@@ -155,7 +155,6 @@ Route::prefix('v1')->group(function () {
             Route::post('/payment-intent', [BillingController::class, 'paymentIntent']);
             Route::post('/subscribe', [BillingController::class, 'subscribe']);
             Route::post('/portal', [BillingController::class, 'portal']);
-            Route::post('/google-play/verify', [BillingController::class, 'verifyGooglePlay']);
             Route::post('/revenuecat/sync', [BillingController::class, 'syncRevenueCat']);
         });
 

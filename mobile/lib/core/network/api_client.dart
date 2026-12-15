@@ -1344,17 +1344,6 @@ class ApiClient {
       body: jsonEncode(payload),
     );
 
-    // If the endpoint is not yet deployed on the production server (404),
-    // gracefully fall back to the existing /api/v1/billing/subscribe endpoint.
-    if (response.statusCode == 404) {
-      return subscribePlan(
-        isPro ? 'pro' : 'free',
-        interval: interval,
-        provider: 'in_app',
-        paymentIntentId: transactionId,
-      );
-    }
-
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return data;

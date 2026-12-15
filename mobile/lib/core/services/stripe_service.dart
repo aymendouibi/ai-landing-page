@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:get/get.dart';
@@ -81,7 +82,13 @@ class StripeService extends GetxService {
         throw Exception('Failed to obtain valid Stripe client secret.');
       }
 
-      final isMock = intentData['is_mock'] == true || clientSecret.contains('mock');
+      final isMock = intentData['is_mock'] == true;
+
+      // The backend only returns simulated payments in local development.
+      // A release build never activates Premium without a real payment.
+      if (isMock && !kDebugMode) {
+        throw Exception('Payments are not available right now.');
+      }
 
       if (isMock) {
         if (!context.mounted) return false;

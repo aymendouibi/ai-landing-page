@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Website;
 use App\Services\Documents\DefaultDocumentFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -29,6 +30,13 @@ class BillingAndEntitlementTest extends TestCase
         parent::setUp();
 
         Storage::fake('hosting');
+
+        config([
+            'services.stripe.secret' => 'sk_test_fake',
+            'services.stripe.webhook_secret' => 'whsec_test_secret',
+            'services.revenuecat.webhook_authorization' => 'Bearer rc_test_webhook_secret',
+            'services.revenuecat.api_key' => 'sk_rc_test',
+        ]);
 
         $this->user = User::factory()->create();
 
@@ -168,27 +176,9 @@ class BillingAndEntitlementTest extends TestCase
             ->assertJsonPath('entitlement.metric', 'max_published');
     }
 
-    public function test_google_play_purchase_verification_activates_pro_subscription(): void
-    {
-        $response = $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/google-play/verify', [
-            'product_id' => 'com.aibuilder.pro_monthly',
-            'purchase_token' => 'sample_gp_token_987654321',
-        ]);
-
-        $response->assertStatus(200)
-            ->assertJsonPath('subscription.status', SubscriptionStatus::Active->value)
-            ->assertJsonPath('subscription.plan.slug', 'pro');
-
-        $this->assertDatabaseHas('subscriptions', [
-            'user_id' => $this->user->id,
-            'status' => SubscriptionStatus::Active->value,
-            'provider' => 'google_play',
-        ]);
-    }
-
     public function test_stripe_webhook_checkout_session_activates_pro_subscription_idempotently(): void
     {
-        $customer = BillingCustomer::create([
+        BillingCustomer::create([
             'user_id' => $this->user->id,
             'stripe_customer_id' => 'cus_stripe_test_123',
         ]);
@@ -201,6 +191,7 @@ class BillingAndEntitlementTest extends TestCase
                     'id' => 'cs_test_abc123',
                     'customer' => 'cus_stripe_test_123',
                     'subscription' => 'sub_stripe_real_456',
+                    'payment_status' => 'paid',
                     'metadata' => [
                         'user_id' => $this->user->id,
                         'plan_slug' => 'pro',
@@ -209,9 +200,8 @@ class BillingAndEntitlementTest extends TestCase
             ],
         ];
 
-        // 1st delivery
-        $response1 = $this->postJson('/api/v1/billing/webhook/stripe', $webhookPayload);
-        $response1->assertStatus(200)
+        $this->postStripeWebhook($webhookPayload)
+            ->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
         $this->assertDatabaseHas('subscriptions', [
@@ -221,12 +211,10 @@ class BillingAndEntitlementTest extends TestCase
             'provider_subscription_id' => 'sub_stripe_real_456',
         ]);
 
-        // Duplicate delivery (idempotency check)
-        $response2 = $this->postJson('/api/v1/billing/webhook/stripe', $webhookPayload);
-        $response2->assertStatus(200)
+        $this->postStripeWebhook($webhookPayload)
+            ->assertStatus(200)
             ->assertJsonPath('status', 'already_processed');
     }
-
     public function test_free_user_cannot_use_premium_template(): void
     {
         $template = \App\Models\Template::create([
@@ -256,9 +244,11 @@ class BillingAndEntitlementTest extends TestCase
 
     public function test_user_can_switch_to_premium_and_access_premium_features(): void
     {
-        // 1. Upgrade to Premium
+        // 1. Upgrade to Premium with a payment Stripe confirms
+        $this->fakeStripePaymentIntent('pi_paidmonthly1', 499, 'monthly');
         $subResponse = $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
             'plan_slug' => 'pro',
+            'payment_intent_id' => 'pi_paidmonthly1',
         ]);
 
         $subResponse->assertStatus(200)
@@ -291,6 +281,13 @@ class BillingAndEntitlementTest extends TestCase
 
     public function test_user_can_create_payment_intent_for_mobile_payment_sheet(): void
     {
+        Http::fake([
+            'api.stripe.com/v1/customers' => Http::response(['id' => 'cus_new123']),
+            'api.stripe.com/v1/payment_intents' => Http::response([
+                'id' => 'pi_new123', 'client_secret' => 'pi_new123_secret_abc', 'amount' => 499, 'currency' => 'eur',
+            ]),
+        ]);
+
         $response = $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/payment-intent', [
             'interval' => 'monthly',
         ]);
@@ -303,7 +300,12 @@ class BillingAndEntitlementTest extends TestCase
                 'currency',
             ])
             ->assertJsonPath('amount', 499)
-            ->assertJsonPath('currency', 'eur');
+            ->assertJsonPath('currency', 'eur')
+            ->assertJsonPath('is_mock', false);
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/v1/payment_intents')
+            && $request['amount'] == 499
+            && $request['metadata[user_id]'] === (string) $this->user->id);
     }
 
     public function test_stripe_webhook_payment_intent_succeeded_activates_pro_subscription(): void
@@ -313,7 +315,9 @@ class BillingAndEntitlementTest extends TestCase
             'type' => 'payment_intent.succeeded',
             'data' => [
                 'object' => [
-                    'id' => 'pi_test_' . uniqid(),
+                    'id' => 'pi_webhook' . uniqid(),
+                    'object' => 'payment_intent',
+                    'status' => 'succeeded',
                     'customer' => null,
                     'amount' => 499,
                     'currency' => 'eur',
@@ -325,47 +329,43 @@ class BillingAndEntitlementTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/v1/billing/webhook/stripe', $payload, [
-            'Stripe-Signature' => 'mock_signature',
-        ]);
-
-        $response->assertStatus(200)
+        $this->postStripeWebhook($payload)
+            ->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
-        $this->user->refresh();
         $entitlementService = app(\App\Services\Billing\SubscriptionEntitlementService::class);
-        $this->assertEquals('pro', $entitlementService->getUserPlan($this->user)->slug);
+        $this->assertEquals('pro', $entitlementService->getUserPlan($this->user->fresh())->slug);
     }
-
-    public function test_user_can_subscribe_yearly_with_stripe_provider_and_one_year_period(): void
+    public function test_user_can_subscribe_yearly_with_verified_stripe_payment(): void
     {
+        $this->fakeStripePaymentIntent('pi_paidyearly1', 3990, 'yearly');
+
         $response = $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
             'plan_slug' => 'pro',
-            'interval' => 'yearly',
-            'provider' => 'stripe',
-            'payment_intent_id' => 'pi_test_yearly_12345',
+            'payment_intent_id' => 'pi_paidyearly1',
         ]);
 
-        $response->assertStatus(200);
+        $response->assertStatus(200)->assertJsonPath('summary.plan.slug', 'pro');
 
-        $subscription = \App\Models\Subscription::where('user_id', $this->user->id)->first();
-        $this->assertNotNull($subscription);
+        $subscription = Subscription::where('user_id', $this->user->id)->first();
         $this->assertEquals('stripe', $subscription->provider->value);
-        $this->assertEquals('pi_test_yearly_12345', $subscription->provider_subscription_id);
+        $this->assertEquals('pi_paidyearly1', $subscription->provider_subscription_id);
         $this->assertTrue($subscription->current_period_end->isAfter(now()->addMonths(11)));
 
-        // Billing event logged
-        $event = \App\Models\BillingEvent::where('provider_event_id', 'pi_test_yearly_12345')->first();
-        $this->assertNotNull($event);
-        $this->assertEquals('stripe', $event->provider);
+        $history = $this->actingAs($this->user, 'sanctum')->getJson('/api/v1/billing/history')
+            ->assertStatus(200)
+            ->json('history');
+        $this->assertCount(1, $history);
+        $this->assertEquals(39.90, $history[0]['amount']);
+        $this->assertEquals('pi_paidyearly1', $history[0]['reference']);
 
-        // Can retrieve billing history
-        $historyRes = $this->actingAs($this->user, 'sanctum')->getJson('/api/v1/billing/history');
-        $historyRes->assertStatus(200)
-            ->assertJsonStructure(['history' => [['title', 'amount', 'status', 'reference']]]);
-        $this->assertNotEmpty($historyRes->json('history'));
+        // Reusing the same payment does not stack another year.
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
+            'plan_slug' => 'pro',
+            'payment_intent_id' => 'pi_paidyearly1',
+        ])->assertStatus(200);
+        $this->assertEquals(1, Subscription::where('user_id', $this->user->id)->count());
     }
-
     public function test_free_user_cannot_export_project_zip_and_gets_entitlement_error(): void
     {
         $website = Website::create([
@@ -389,9 +389,11 @@ class BillingAndEntitlementTest extends TestCase
     public function test_premium_user_can_export_project_zip(): void
     {
         // Upgrade user to Pro / Premium
+        $this->fakeStripePaymentIntent('pi_paidexport1', 499, 'monthly');
         $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
             'plan_slug' => 'pro',
-        ]);
+            'payment_intent_id' => 'pi_paidexport1',
+        ])->assertStatus(200);
 
         $website = Website::create([
             'project_id' => $this->project->id,
@@ -432,7 +434,7 @@ class BillingAndEntitlementTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/v1/billing/webhook/revenuecat', $payload);
+        $response = $this->postRevenueCatWebhook($payload);
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('event_id', 'rc_evt_test_1001');
@@ -447,7 +449,7 @@ class BillingAndEntitlementTest extends TestCase
         $this->assertEquals('pro', $entitlementService->getUserPlan($this->user)->slug);
 
         // Test idempotency
-        $response2 = $this->postJson('/api/v1/billing/webhook/revenuecat', $payload);
+        $response2 = $this->postRevenueCatWebhook($payload);
         $response2->assertStatus(200)
             ->assertJsonPath('status', 'already_processed');
     }
@@ -467,7 +469,7 @@ class BillingAndEntitlementTest extends TestCase
             ],
         ];
 
-        $response = $this->postJson('/api/v1/billing/webhook/revenuecat', $expirationPayload);
+        $response = $this->postRevenueCatWebhook($expirationPayload);
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success');
 
@@ -475,23 +477,188 @@ class BillingAndEntitlementTest extends TestCase
         $this->assertEquals('expired', $subscription->status->value);
     }
 
-    public function test_revenuecat_sync_endpoint_activates_subscription_for_authenticated_user(): void
+    public function test_revenuecat_sync_reads_entitlement_from_revenuecat_servers(): void
     {
-        $response = $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/revenuecat/sync', [
-            'is_pro' => true,
-            'interval' => 'yearly',
-            'transaction_id' => 'rc_sync_txn_2002',
-            'expiration_at_ms' => now()->addYear()->getTimestampMs(),
+        Http::fake([
+            'api.revenuecat.com/v1/subscribers/*' => Http::response(['subscriber' => ['entitlements' => [
+                'ai_landing_page_pro' => [
+                    'expires_date' => now()->addYear()->toIso8601String(),
+                    'purchase_date' => now()->toIso8601String(),
+                    'product_identifier' => 'pro_yearly',
+                ],
+            ]]]),
         ]);
 
-        $response->assertStatus(200)
-            ->assertJsonPath('message', 'RevenueCat subscription synchronized successfully.')
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/revenuecat/sync', ['is_pro' => true])
+            ->assertStatus(200)
             ->assertJsonPath('summary.plan.slug', 'pro');
 
         $subscription = Subscription::where('user_id', $this->user->id)->first();
-        $this->assertNotNull($subscription);
         $this->assertEquals('revenuecat', $subscription->provider->value);
         $this->assertTrue($subscription->current_period_end->isAfter(now()->addMonths(11)));
     }
-}
 
+    public function test_revenuecat_sync_ignores_client_claim_without_entitlement(): void
+    {
+        Http::fake([
+            'api.revenuecat.com/v1/subscribers/*' => Http::response(['subscriber' => ['entitlements' => []]]),
+        ]);
+
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/revenuecat/sync', [
+            'is_pro' => true,
+            'interval' => 'lifetime',
+        ])->assertStatus(200)->assertJsonPath('summary.plan.slug', 'free');
+    }
+
+    public function test_subscribe_to_pro_without_payment_is_rejected(): void
+    {
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
+            'plan_slug' => 'pro',
+            'interval' => 'lifetime',
+        ])->assertStatus(422);
+
+        $this->assertDatabaseMissing('subscriptions', ['user_id' => $this->user->id]);
+    }
+
+    public function test_subscribe_rejects_unpaid_foreign_or_underpaid_payment_intents(): void
+    {
+        $other = User::factory()->create();
+
+        $this->fakeStripePaymentIntents([
+            'pi_unpaid1' => ['status' => 'requires_payment_method', 'amount' => 499, 'interval' => 'monthly'],
+            'pi_foreign1' => ['amount' => 499, 'interval' => 'monthly', 'user_id' => $other->id],
+            'pi_cheap1' => ['amount' => 499, 'interval' => 'yearly'],
+        ]);
+
+        foreach (['pi_unpaid1' => 402, 'pi_foreign1' => 403, 'pi_cheap1' => 422] as $id => $status) {
+            $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/subscribe', [
+                'plan_slug' => 'pro',
+                'payment_intent_id' => $id,
+            ])->assertStatus($status);
+        }
+
+        $this->assertDatabaseMissing('subscriptions', ['user_id' => $this->user->id]);
+    }
+
+    public function test_stripe_webhook_rejects_unsigned_or_forged_events(): void
+    {
+        $payload = [
+            'id' => 'evt_forged_1',
+            'type' => 'payment_intent.succeeded',
+            'data' => ['object' => [
+                'id' => 'pi_forged1', 'status' => 'succeeded', 'amount' => 3990, 'currency' => 'eur',
+                'metadata' => ['user_id' => $this->user->id, 'interval' => 'yearly'],
+            ]],
+        ];
+
+        $this->postJson('/api/v1/billing/webhook/stripe', $payload)->assertStatus(400);
+        $this->postJson('/api/v1/billing/webhook/stripe', $payload, [
+            'Stripe-Signature' => 't=' . time() . ',v1=' . hash_hmac('sha256', 'x', 'wrong'),
+        ])->assertStatus(400);
+
+        $this->assertDatabaseMissing('subscriptions', ['user_id' => $this->user->id]);
+    }
+
+    public function test_webhooks_refuse_everything_when_secrets_are_not_configured(): void
+    {
+        config(['services.stripe.webhook_secret' => null, 'services.revenuecat.webhook_authorization' => '']);
+
+        $this->postJson('/api/v1/billing/webhook/stripe', ['id' => 'evt_1'])->assertStatus(503);
+        $this->postJson('/api/v1/billing/webhook/revenuecat', ['event' => ['id' => 'x']])->assertStatus(503);
+    }
+
+    public function test_revenuecat_webhook_rejects_wrong_authorization(): void
+    {
+        $this->postJson('/api/v1/billing/webhook/revenuecat', [
+            'event' => ['id' => 'rc_evt_bad', 'type' => 'INITIAL_PURCHASE', 'app_user_id' => (string) $this->user->id],
+        ], ['Authorization' => 'Bearer wrong'])->assertStatus(401);
+
+        $this->assertDatabaseMissing('subscriptions', ['user_id' => $this->user->id]);
+    }
+
+    public function test_expired_subscription_no_longer_grants_premium(): void
+    {
+        Subscription::create([
+            'user_id' => $this->user->id,
+            'plan_id' => $this->proPlan->id,
+            'status' => SubscriptionStatus::Active,
+            'provider' => 'stripe',
+            'provider_subscription_id' => 'pi_old1',
+            'current_period_start' => now()->subMonths(2),
+            'current_period_end' => now()->subMonth(),
+        ]);
+
+        $entitlementService = app(\App\Services\Billing\SubscriptionEntitlementService::class);
+        $this->assertEquals('free', $entitlementService->getUserPlan($this->user->fresh())->slug);
+        $this->assertFalse($this->user->fresh()->isPremium());
+    }
+
+    public function test_google_play_verify_endpoint_is_gone(): void
+    {
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/google-play/verify', [
+            'product_id' => 'pro', 'purchase_token' => 'anything',
+        ])->assertClientError();
+
+        $this->assertDatabaseMissing('subscriptions', ['user_id' => $this->user->id]);
+    }
+
+    public function test_payment_intent_creation_needs_stripe_in_production(): void
+    {
+        $this->app['env'] = 'production';
+        config(['services.stripe.secret' => null]);
+
+        $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/billing/payment-intent', ['interval' => 'monthly'])
+            ->assertStatus(503);
+    }
+
+    protected function fakeStripePaymentIntent(string $id, int $amount, string $interval): void
+    {
+        $this->fakeStripePaymentIntents([$id => ['amount' => $amount, 'interval' => $interval]]);
+    }
+
+    protected function fakeStripePaymentIntents(array $intents): void
+    {
+        Http::fake(function ($request) use ($intents) {
+            foreach ($intents as $id => $data) {
+                if (str_ends_with($request->url(), "/v1/payment_intents/{$id}")) {
+                    return Http::response([
+                        'id' => $id,
+                        'object' => 'payment_intent',
+                        'status' => $data['status'] ?? 'succeeded',
+                        'amount' => $data['amount'],
+                        'amount_received' => ($data['status'] ?? 'succeeded') === 'succeeded' ? $data['amount'] : 0,
+                        'currency' => 'eur',
+                        'metadata' => [
+                            'user_id' => (string) ($data['user_id'] ?? $this->user->id),
+                            'interval' => $data['interval'],
+                        ],
+                    ]);
+                }
+            }
+
+            return Http::response(['error' => ['message' => 'No such payment_intent']], 404);
+        });
+    }
+
+    protected function postStripeWebhook(array $payload)
+    {
+        $body = json_encode($payload);
+        $timestamp = time();
+        $signature = hash_hmac('sha256', "{$timestamp}.{$body}", 'whsec_test_secret');
+
+        return $this->call('POST', '/api/v1/billing/webhook/stripe', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
+        ], $body);
+    }
+
+    protected function postRevenueCatWebhook(array $payload)
+    {
+        return $this->postJson('/api/v1/billing/webhook/revenuecat', $payload, [
+            'Authorization' => 'Bearer rc_test_webhook_secret',
+        ]);
+    }
+
+
+}

@@ -14,7 +14,9 @@ class RevenueCatService extends GetxService {
   static const bool isEnabled = false;
 
   /// RevenueCat API Key
-  static const String apiKey = 'test_GaewqXEHwrnTFIWFpJtMNJylUWD';
+  /// Public SDK key, passed with --dart-define=REVENUECAT_API_KEY=...
+  /// so a Test Store key is never shipped in a release build.
+  static const String apiKey = String.fromEnvironment('REVENUECAT_API_KEY');
   static const String appleApiKey = apiKey;
   static const String googleApiKey = apiKey;
 
@@ -390,25 +392,14 @@ class RevenueCatService extends GetxService {
 
     final txnId = transactionId ?? entitlement.latestPurchaseDate;
 
-    // Switch plan using 'in_app' (supported on all backend environments)
-    await controller.switchPlan(
-      'pro',
+    // The backend reads the purchase from RevenueCat's servers itself;
+    // these fields are informational only.
+    await ApiClient.syncRevenueCat(
+      isPro: true,
       interval: interval,
-      provider: 'in_app',
-      paymentIntentId: txnId,
+      transactionId: txnId,
+      expirationAtMs: expirationMs,
     );
-
-    // Also notify the RevenueCat sync endpoint if present
-    try {
-      await ApiClient.syncRevenueCat(
-        isPro: true,
-        interval: interval,
-        transactionId: txnId,
-        expirationAtMs: expirationMs,
-      );
-    } catch (e) {
-      debugPrint('ℹ️ [RevenueCatService] syncRevenueCat notice: $e');
-    }
 
     await controller.loadSubscription();
   }
