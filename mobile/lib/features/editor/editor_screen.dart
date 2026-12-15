@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../core/designsystem/colors.dart';
 import '../../core/routes/orientation_route_observer.dart';
+import '../../core/services/ad_service.dart';
 import '../../core/widgets/app_showcase.dart';
 import 'editor_controller.dart';
 import 'widgets/editor_bottom_dock.dart';
 import 'widgets/editor_bottom_panel.dart';
 import 'widgets/editor_canvas_view.dart';
+import 'widgets/editor_onboarding.dart';
 import 'widgets/editor_top_bar.dart';
 
 class EditorScreen extends StatefulWidget {
@@ -44,6 +46,10 @@ class _EditorScreenState extends State<EditorScreen> {
   void _scheduleShowcaseTour() {
     if (_showcaseTourInitiated) return;
     _showcaseTourInitiated = true;
+    // Straight after AI generation the welcome card explains the next steps;
+    // a four-step tour on top of it would be too much. The tour still runs
+    // on a later visit.
+    if (controller.justCreated) return;
 
     // Allow orientation animation and initial layout to fully settle before computing showcase bounds
     Future.delayed(const Duration(milliseconds: 400), () {
@@ -55,7 +61,6 @@ class _EditorScreenState extends State<EditorScreen> {
         context,
         [
           controller.showcaseCanvasKey,
-          controller.showcaseRotateKey,
           controller.showcaseDockKey,
           controller.showcasePublishKey,
         ],
@@ -81,6 +86,12 @@ class _EditorScreenState extends State<EditorScreen> {
     AppShowcase.dismiss();
     // Force portrait orientation immediately when leaving the editor
     OrientationRouteObserver.lockPortrait();
+    // A site created this session queued its ad for now, after the user has
+    // seen and edited it, rather than before they ever saw the result.
+    Future.delayed(
+      const Duration(milliseconds: 600),
+      AdService.instance.showDeferredVideoAd,
+    );
     super.dispose();
   }
 
@@ -97,9 +108,10 @@ class _EditorScreenState extends State<EditorScreen> {
     }
 
     return PopScope(
-      canPop: true,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        OrientationRouteObserver.lockPortrait();
+        if (didPop) return;
+        controller.requestExit();
       },
       child: Scaffold(
         resizeToAvoidBottomInset: false,
@@ -132,7 +144,9 @@ class _EditorScreenState extends State<EditorScreen> {
             () => Padding(
               padding: EdgeInsets.only(
                 top: 10,
-                bottom: controller.isPanelOpen.value ? 500 : 130,
+                bottom: controller.isPanelOpen.value
+                    ? EditorBottomPanel.restingHeight(context)
+                    : 130,
                 left: 12,
                 right: 12,
               ),
@@ -144,7 +158,9 @@ class _EditorScreenState extends State<EditorScreen> {
                   targetPadding: EdgeInsets.zero,
                   targetShapeBorder: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
-                      controller.viewport.value == ViewportMode.desktop ? 14 : 24,
+                      controller.viewport.value == ViewportMode.desktop
+                          ? 14
+                          : 24,
                     ),
                   ),
                   child: EditorCanvasView(
@@ -157,21 +173,6 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ),
 
-        // Slim vertical scrollbar on right edge (Screenshots 1 & 2)
-        Positioned(
-          right: 4,
-          top: 40,
-          bottom: 140,
-          child: Container(
-            width: 4,
-            height: 120,
-            decoration: BoxDecoration(
-              color: const Color(0xFF94A3B8).withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-
         // Bottom Dock & Floating AI Pill (Preview Mode)
         Obx(
           () => AnimatedPositioned(
@@ -179,13 +180,20 @@ class _EditorScreenState extends State<EditorScreen> {
             curve: Curves.easeInOut,
             left: 0,
             right: 0,
-            bottom: controller.isPanelOpen.value ? -400 : 0,
+            bottom:
+                controller.isPanelOpen.value || controller.showWelcomeCard.value
+                ? -400
+                : 0,
             child: IgnorePointer(
-              ignoring: controller.isPanelOpen.value,
+              ignoring:
+                  controller.isPanelOpen.value ||
+                  controller.showWelcomeCard.value,
               child: EditorFloatingBottomDock(controller: controller),
             ),
           ),
         ),
+
+        _buildWelcomeCard(bottom: 12),
 
         // Bottom Docked Panel (Edit/Layers/Add/Design)
         Obx(
@@ -194,7 +202,9 @@ class _EditorScreenState extends State<EditorScreen> {
             curve: Curves.easeInOut,
             left: 0,
             right: 0,
-            bottom: controller.isPanelOpen.value ? 0 : -530,
+            bottom: controller.isPanelOpen.value
+                ? 0
+                : -(EditorBottomPanel.restingHeight(context) + 40),
             child: IgnorePointer(
               ignoring: !controller.isPanelOpen.value,
               child: EditorBottomPanel(controller: controller),
@@ -202,6 +212,29 @@ class _EditorScreenState extends State<EditorScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // Always a Positioned child: an unpositioned child would make the Stack
+  // size itself to that child and collapse the canvas and dock.
+  Widget _buildWelcomeCard({required double bottom}) {
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: bottom,
+      child: Obx(() {
+        if (!controller.showWelcomeCard.value || controller.isPanelOpen.value) {
+          return const SizedBox.shrink();
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.75,
+            ),
+            child: EditorWelcomeCard(controller: controller),
+          ),
+        );
+      }),
     );
   }
 
@@ -232,7 +265,9 @@ class _EditorScreenState extends State<EditorScreen> {
                         targetPadding: EdgeInsets.zero,
                         targetShapeBorder: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
-                            controller.viewport.value == ViewportMode.desktop ? 14 : 24,
+                            controller.viewport.value == ViewportMode.desktop
+                                ? 14
+                                : 24,
                           ),
                         ),
                         child: EditorCanvasView(
@@ -252,13 +287,21 @@ class _EditorScreenState extends State<EditorScreen> {
                   curve: Curves.easeInOut,
                   left: 20,
                   right: 20,
-                  bottom: controller.isPanelOpen.value ? -120 : 8,
+                  bottom:
+                      controller.isPanelOpen.value ||
+                          controller.showWelcomeCard.value
+                      ? -120
+                      : 8,
                   child: IgnorePointer(
-                    ignoring: controller.isPanelOpen.value,
+                    ignoring:
+                        controller.isPanelOpen.value ||
+                        controller.showWelcomeCard.value,
                     child: EditorLandscapeFloatingDock(controller: controller),
                   ),
                 ),
               ),
+
+              _buildWelcomeCard(bottom: 8),
             ],
           ),
         ),

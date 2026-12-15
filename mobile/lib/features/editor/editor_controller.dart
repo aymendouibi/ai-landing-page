@@ -18,6 +18,8 @@ export '../../core/models/uploaded_image.dart';
 import '../dashboard/dashboard_controller.dart';
 import '../subscription/subscription_view.dart';
 import 'ask_ai_review_sheet.dart';
+import 'widgets/editor_onboarding.dart';
+import '../../core/routes/app_routes.dart';
 
 enum ViewportMode { mobile, tablet, desktop }
 
@@ -70,12 +72,28 @@ class EditorController extends GetxController {
   final viewport = ViewportMode.mobile.obs;
   final isLandscape = false.obs;
 
+  /// Whether the site is live. Drives the "not live yet" prompts on exit and
+  /// on the live-link button, so users don't leave thinking they're done.
+  final isPublished = false.obs;
+
+  /// True when the editor was opened straight after AI generation: shows the
+  /// "your site is ready" card with the next steps instead of the full tour.
+  final showWelcomeCard = false.obs;
+  bool justCreated = false;
+
   void toggleLandscape() {
     if (isLandscape.value) {
       setPortrait();
     } else {
       setLandscape();
     }
+    SessionManager.setEditorPrefersLandscape(
+      isLandscape.value,
+    ).catchError((_) {});
+  }
+
+  void dismissWelcomeCard() {
+    showWelcomeCard.value = false;
   }
 
   void setLandscape() {
@@ -88,9 +106,7 @@ class EditorController extends GetxController {
 
   void setPortrait() {
     isLandscape.value = false;
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-    ]);
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
 
   // Bottom panel state: 0 = Add, 1 = Edit, 2 = Layers, 3 = Design
@@ -98,14 +114,38 @@ class EditorController extends GetxController {
   final isPanelOpen = false.obs;
 
   // Showcase keys for guided tour
-  final showcaseRotateKey = GlobalKey();
   final showcaseCanvasKey = GlobalKey();
   final showcaseDockKey = GlobalKey();
   final showcasePublishKey = GlobalKey();
 
   void openTab(int index) {
+    // "Edit" with nothing selected used to land on an empty "select a
+    // section" screen. Start on the first section instead so there is
+    // always something to edit.
+    if (index == 1 &&
+        (selectedSectionId.value == null || selectedSectionId.value!.isEmpty) &&
+        selectedSectionType.value != 'image') {
+      final firstId = _firstSectionId();
+      if (firstId != null) {
+        selectSection(firstId);
+        return;
+      }
+    }
     selectedTab.value = index;
     isPanelOpen.value = true;
+  }
+
+  String? _firstSectionId() {
+    final pages = document.value?['pages'] as List?;
+    if (pages == null || pages.isEmpty) return null;
+    final sections = (pages.first as Map)['sections'] as List?;
+    if (sections == null) return null;
+    for (final s in sections) {
+      if (s is Map && s['visible'] != false && s['id'] is String) {
+        return s['id'] as String;
+      }
+    }
+    return null;
   }
 
   void closePanel() {
@@ -117,14 +157,15 @@ class EditorController extends GetxController {
   final selectedFontPreset = 'Serif'.obs;
 
   // AI prompt state & Before/After Review (Images 3 & 4)
-  final aiPromptPlaceholder = 'Ask AI to change your site'.obs;
+  final aiPromptPlaceholder = 'editor_ask_ai_site'.tr.obs;
   final aiPromptController = TextEditingController();
   final isAiEditing = false.obs;
 
   final isAiReviewActive = false.obs;
   final aiReviewStep = 'prompt'.obs; // 'prompt' (Image 3) or 'review' (Image 4)
   final aiReviewMode = 'After'.obs; // 'Before' or 'After'
-  final aiReviewScope = 'Entire website'.obs; // 'No selection' or 'Entire website'
+  final aiReviewScope =
+      'Entire website'.obs; // 'No selection' or 'Entire website'
   final stashedOriginalDoc = Rxn<Map<String, dynamic>>();
   final stashedAiProposedDoc = Rxn<Map<String, dynamic>>();
   final stashedOriginalPalette = 'Crema'.obs;
@@ -173,9 +214,11 @@ class EditorController extends GetxController {
   final contactHoursController = TextEditingController();
 
   // Wix Section Design & Layout Styles (For any section)
-  final selectedSectionBackground = 'default'.obs; // 'default', 'surface', 'dark', 'brand'
+  final selectedSectionBackground =
+      'default'.obs; // 'default', 'surface', 'dark', 'brand'
   final selectedSectionAlign = 'left'.obs; // 'left', 'center', 'right'
-  final selectedSectionPadding = 'normal'.obs; // 'compact', 'normal', 'spacious'
+  final selectedSectionPadding =
+      'normal'.obs; // 'compact', 'normal', 'spacious'
 
   // Wix Universal Properties Inspector (Allows modifying literally ANY key/value)
   final customProps = <String, dynamic>{}.obs;
@@ -186,6 +229,7 @@ class EditorController extends GetxController {
   final uploadedImages = MediaAssetService.shared.uploadedImages;
 
   final selectedUploadImageId = 'img_1'.obs;
+  final isUploadingImage = false.obs;
   final isAddingImageSubView = false.obs;
   final isReplacingImageMode = false.obs;
   final isGeneratingAltText = false.obs;
@@ -213,7 +257,10 @@ class EditorController extends GetxController {
   bool get canRedo => redoStack.isNotEmpty;
 
   String get siteDomain {
-    final clean = websiteName.value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final clean = websiteName.value.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
     return clean.isEmpty ? 'lumencoffee.com' : '$clean.com';
   }
 
@@ -362,12 +409,15 @@ class EditorController extends GetxController {
     ),
   ];
 
+  // Previews use a similar font installed on the phone: the site's own web
+  // fonts are not bundled with the app.
   final fontPresets = const [
     FontPreset(
       name: 'Serif',
       family: 'Playfair Display',
       aaStyle: TextStyle(
-        fontFamily: 'serif',
+        fontFamily: 'Georgia',
+        fontFamilyFallback: ['serif'],
         fontSize: 22,
         fontWeight: FontWeight.w700,
         color: Color(0xFF0F172A),
@@ -377,7 +427,8 @@ class EditorController extends GetxController {
       name: 'Sans',
       family: 'Inter',
       aaStyle: TextStyle(
-        fontFamily: 'sans-serif',
+        fontFamily: 'Helvetica Neue',
+        fontFamilyFallback: ['sans-serif'],
         fontSize: 22,
         fontWeight: FontWeight.w700,
         color: Color(0xFF0F172A),
@@ -387,7 +438,8 @@ class EditorController extends GetxController {
       name: 'Editorial',
       family: 'Cinzel',
       aaStyle: TextStyle(
-        fontFamily: 'serif',
+        fontFamily: 'Times New Roman',
+        fontFamilyFallback: ['serif'],
         fontSize: 22,
         fontWeight: FontWeight.w900,
         letterSpacing: 1,
@@ -398,7 +450,8 @@ class EditorController extends GetxController {
       name: 'Mono',
       family: 'Space Mono',
       aaStyle: TextStyle(
-        fontFamily: 'monospace',
+        fontFamily: 'Menlo',
+        fontFamilyFallback: ['monospace'],
         fontSize: 20,
         fontWeight: FontWeight.w600,
         color: Color(0xFF0F172A),
@@ -408,7 +461,8 @@ class EditorController extends GetxController {
       name: 'Warm',
       family: 'Merriweather',
       aaStyle: TextStyle(
-        fontFamily: 'serif',
+        fontFamily: 'Palatino',
+        fontFamilyFallback: ['serif'],
         fontSize: 21,
         fontWeight: FontWeight.w600,
         color: Color(0xFF0F172A),
@@ -418,7 +472,8 @@ class EditorController extends GetxController {
       name: 'Display',
       family: 'Plus Jakarta Sans',
       aaStyle: TextStyle(
-        fontFamily: 'sans-serif',
+        fontFamily: 'Avenir Next',
+        fontFamilyFallback: ['sans-serif'],
         fontSize: 22,
         fontWeight: FontWeight.w800,
         color: Color(0xFF0F172A),
@@ -432,8 +487,15 @@ class EditorController extends GetxController {
     AdService.instance.preloadAll(adTag: 'editor');
     final args = Get.arguments as Map<String, dynamic>?;
     websiteId = args?['websiteId'] ?? '';
-    // Landscape view by default as requested
-    setLandscape();
+    justCreated = args?['justCreated'] == true;
+    // Open in portrait (the way the phone is already held) so the editor
+    // doesn't flip the screen on arrival. Landscape is opt-in via the rotate
+    // button and remembered.
+    SessionManager.editorPrefersLandscape().catchError((_) => false).then((
+      prefersLandscape,
+    ) {
+      if (prefersLandscape && !isClosed) setLandscape();
+    });
     _initWebView();
     if (websiteId.isNotEmpty) {
       loadWebsite();
@@ -445,7 +507,10 @@ class EditorController extends GetxController {
   static String get rendererUrl {
     const customUrl = String.fromEnvironment('RENDERER_URL');
     if (customUrl.isNotEmpty) return customUrl;
-    const useLocal = bool.fromEnvironment('USE_LOCAL_RENDERER', defaultValue: false);
+    const useLocal = bool.fromEnvironment(
+      'USE_LOCAL_RENDERER',
+      defaultValue: false,
+    );
     if (useLocal) {
       final host = Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
       return 'http://$host:3000/?editor=true';
@@ -467,9 +532,11 @@ class EditorController extends GetxController {
               if (action == 'EDITOR_READY' || action == 'RENDERER_READY') {
                 syncDocumentToWebView();
               } else if (action == 'SELECT_ELEMENT') {
-                final payload = (data['payload'] ?? data) as Map<String, dynamic>;
+                final payload =
+                    (data['payload'] ?? data) as Map<String, dynamic>;
                 onElementSelected(payload);
-              } else if (action == 'SELECT_SECTION' || action == 'SECTION_SELECTED') {
+              } else if (action == 'SELECT_SECTION' ||
+                  action == 'SECTION_SELECTED') {
                 final payload = data['payload'] as Map<String, dynamic>?;
                 onSectionSelected(payload);
               } else if (action == 'OPEN_EDIT_TAB') {
@@ -478,7 +545,7 @@ class EditorController extends GetxController {
               } else if (action == 'FOCUS_AI_PROMPT') {
                 final payload = data['payload'] as Map<String, dynamic>?;
                 final ctx = payload?['context'] as String? ?? 'element';
-                aiPromptPlaceholder.value = 'Ask AI about this ${ctx.toLowerCase()}';
+                aiPromptPlaceholder.value = 'editor_ask_ai_element'.tr;
               } else if (action == 'MOVE_SECTION_UP') {
                 final secId = data['payload']?['sectionId'] as String?;
                 if (secId != null) moveSection(secId, 'up');
@@ -495,11 +562,15 @@ class EditorController extends GetxController {
         ..setNavigationDelegate(
           NavigationDelegate(
             onNavigationRequest: (NavigationRequest request) {
-              if (request.url.contains('editor=true') || request.url.startsWith('about:blank')) {
+              if (request.url.contains('editor=true') ||
+                  request.url.startsWith('about:blank')) {
                 return NavigationDecision.navigate;
               }
               Clipboard.setData(ClipboardData(text: request.url));
-              AppSnackbar.info('Website link copied: ${request.url}', title: 'Site Link');
+              AppSnackbar.info(
+                request.url,
+                title: 'editor_site_link_copied'.tr,
+              );
               return NavigationDecision.prevent;
             },
             onPageFinished: (url) {
@@ -521,19 +592,25 @@ class EditorController extends GetxController {
       final currentRev = website['current_revision'] as Map<String, dynamic>?;
 
       websiteName.value = website['name'] ?? 'Untitled site';
+      isPublished.value = website['status'] == 'published';
       final sub = (website['subdomain'] ?? website['slug'] ?? '').toString();
       if (sub.isNotEmpty) {
         websiteSubdomain = sub;
       }
-      revisionNumber.value = currentRev?['revision_number'] ?? (website['revision_number'] ?? 1);
-      final rawDoc = (currentRev?['document'] as Map<String, dynamic>?) ??
+      revisionNumber.value =
+          currentRev?['revision_number'] ?? (website['revision_number'] ?? 1);
+      final rawDoc =
+          (currentRev?['document'] as Map<String, dynamic>?) ??
           (website['document'] as Map<String, dynamic>?);
       document.value = rawDoc;
+      // Highlight the palette the site actually uses; '' means a custom palette.
+      selectedColorPreset.value = '';
+      selectedColorPreset.value = getPaletteNameForDoc(rawDoc);
 
       _autoSelectInitialElement();
       syncDocumentToWebView();
+      showWelcomeCard.value = justCreated && !isPublished.value;
     } catch (e) {
-      AppSnackbar.error('Failed to load website: $e', title: 'Error');
       AppSnackbar.error('Failed to load website: $e', title: 'common_error'.tr);
     } finally {
       isLoading.value = false;
@@ -554,10 +631,7 @@ class EditorController extends GetxController {
             'surface': '#FFFFFF',
             'text': '#1C1917',
           },
-          'fonts': {
-            'heading': 'Playfair Display',
-            'body': 'Inter',
-          },
+          'fonts': {'heading': 'Playfair Display', 'body': 'Inter'},
         },
       },
       'pages': [
@@ -597,24 +671,16 @@ class EditorController extends GetxController {
     if (pages != null && pages.isNotEmpty) {
       final sections = pages[0]['sections'] as List?;
       if (sections != null && sections.isNotEmpty) {
-        Map<String, dynamic> targetSec = sections[0] as Map<String, dynamic>;
-        for (final s in sections) {
-          if ((s as Map<String, dynamic>)['component'] == 'products') {
-            targetSec = s;
-            break;
-          }
+        // Start on the section the user sees first. This used to jump to
+        // the products section while leaving the section type as "hero", so
+        // the Edit tab showed a hero form bound to another section's text.
+        final secId =
+            _firstSectionId() ?? (sections[0] as Map)['id'] as String?;
+        if (secId != null) {
+          selectedSectionId.value = secId;
+          _populateSectionInputs(secId);
         }
-        final secId = targetSec['id'] as String?;
-        final comp = (targetSec['component'] as String? ?? 'hero').capitalizeFirst ?? 'Hero';
-        final props = targetSec['props'] as Map<String, dynamic>? ?? {};
-
-        selectedSectionId.value = secId;
-        selectedElementContext.value = 'Heading in $comp';
-        selectedElementKey.value = 'headline';
-        textController.text = props['headline'] ?? props['title'] ?? '';
-        subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
-        selectedElementSize.value = props['headlineSize'] ?? 'Large';
-        aiPromptPlaceholder.value = 'Ask AI about this ${comp.toLowerCase()}';
+        aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
       } else {
         selectedTab.value = 0;
         SessionManager.hasSeenEditorShowcase().then((seen) {
@@ -622,7 +688,7 @@ class EditorController extends GetxController {
             isPanelOpen.value = true;
           }
         });
-        aiPromptPlaceholder.value = 'Ask AI to change your site';
+        aiPromptPlaceholder.value = 'editor_ask_ai_site'.tr;
       }
     }
   }
@@ -653,11 +719,14 @@ class EditorController extends GetxController {
     selectedSectionId.value = sectionId;
     selectedElementKey.value = elementKey;
     selectedElementContext.value = elementName;
-    textController.text = text;
+    textController.text = _editableText(text);
     selectedElementSize.value = size;
 
-    final typeLabel = elementKey == 'headline' ? 'heading' : (elementKey == 'subheadline' ? 'text' : 'element');
-    aiPromptPlaceholder.value = 'Ask AI about this $typeLabel';
+    aiPromptPlaceholder.value = elementKey == 'headline'
+        ? 'editor_ask_ai_heading'.tr
+        : (elementKey == 'subheadline'
+              ? 'editor_ask_ai_text'.tr
+              : 'editor_ask_ai_element'.tr);
   }
 
   void onSectionSelected(Map<String, dynamic>? payload) {
@@ -667,7 +736,7 @@ class EditorController extends GetxController {
     _populateSectionInputs(sectionId);
 
     final comp = (payload?['component'] as String? ?? 'section').toLowerCase();
-    aiPromptPlaceholder.value = 'Ask AI about this $comp';
+    aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
 
     selectedTab.value = 1;
     isPanelOpen.value = true;
@@ -681,14 +750,21 @@ class EditorController extends GetxController {
       selectedSectionType.value = 'navigation';
       selectedElementContext.value = 'Navigation Bar';
       selectedSectionId.value = 'sec_navigation';
-      final nav = Map<String, dynamic>.from(document.value!['navigation'] as Map? ?? {});
-      navLogoTextController.text = nav['logo']?['text']?.toString() ?? document.value!['site']?['name']?.toString() ?? '';
+      final nav = Map<String, dynamic>.from(
+        document.value!['navigation'] as Map? ?? {},
+      );
+      navLogoTextController.text =
+          nav['logo']?['text']?.toString() ??
+          document.value!['site']?['name']?.toString() ??
+          '';
       navLogoSrcController.text = nav['logo']?['src']?.toString() ?? '';
       final fav = document.value!['site']?['favicon']?.toString() ?? '';
       faviconController.text = fav;
       faviconUrl.value = fav;
       final rawItems = nav['items'] as List? ?? [];
-      navItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+      navItems.assignAll(
+        rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      );
       customProps.assignAll(nav);
       return;
     }
@@ -699,39 +775,69 @@ class EditorController extends GetxController {
       if (sections != null) {
         for (final sec in sections) {
           if (sec['id'] == sectionId) {
-            final compName = (sec['component'] as String? ?? 'hero').toLowerCase();
+            final compName = (sec['component'] as String? ?? 'hero')
+                .toLowerCase();
             selectedSectionType.value = compName;
-            final props = Map<String, dynamic>.from(sec['props'] as Map? ?? {});
-            final styles = Map<String, dynamic>.from(sec['styles'] as Map? ?? {});
+            final rawProps = sec['props'];
+            final rawStyles = sec['styles'];
+            final props = Map<String, dynamic>.from(
+              rawProps is Map ? rawProps : const {},
+            );
+            final styles = Map<String, dynamic>.from(
+              rawStyles is Map ? rawStyles : const {},
+            );
 
             // Wix Layout & Styles
-            selectedSectionBackground.value = styles['background']?.toString() ?? 'default';
-            selectedSectionAlign.value = styles['textAlign']?.toString() ?? 'left';
-            selectedSectionPadding.value = styles['padding']?.toString() ?? 'normal';
-            selectedElementSize.value = props['headlineSize']?.toString() ?? 'Large';
+            selectedSectionBackground.value =
+                styles['background']?.toString() ?? 'default';
+            selectedSectionAlign.value =
+                styles['textAlign']?.toString() ?? 'left';
+            selectedSectionPadding.value =
+                styles['padding']?.toString() ?? 'normal';
+            selectedElementSize.value =
+                props['headlineSize']?.toString() ?? 'Large';
 
             // Universal / Custom Properties
             customProps.assignAll(props);
 
             // 1. Populate CTA, links & Eyebrow Badges
-            ctaTextController.text = props['ctaText']?.toString() ?? props['buttonText']?.toString() ?? '';
-            ctaLinkController.text = props['ctaLink']?.toString() ?? props['buttonLink']?.toString() ?? '';
-            secondaryCtaTextController.text = props['secondaryCtaText']?.toString() ?? '';
-            secondaryCtaLinkController.text = props['secondaryCtaLink']?.toString() ?? '';
+            ctaTextController.text =
+                props['ctaText']?.toString() ??
+                props['buttonText']?.toString() ??
+                '';
+            ctaLinkController.text =
+                props['ctaLink']?.toString() ??
+                props['buttonLink']?.toString() ??
+                '';
+            secondaryCtaTextController.text =
+                props['secondaryCtaText']?.toString() ?? '';
+            secondaryCtaLinkController.text =
+                props['secondaryCtaLink']?.toString() ?? '';
             badgeController.text = props['badge']?.toString() ?? '';
 
             // 2. Populate Testimonials items
             if (compName == 'testimonials' || compName == 'reviews') {
               final rawItems = props['items'] as List? ?? [];
-              testimonialItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              testimonialItems.assignAll(
+                rawItems
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               testimonialItems.clear();
             }
 
             // 3. Populate Statistics items ("statics")
             if (compName == 'statistics' || compName == 'metrics') {
-              final rawItems = (props['metrics'] as List?) ?? (props['items'] as List?) ?? [];
-              statItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              final rawItems =
+                  (props['metrics'] as List?) ??
+                  (props['items'] as List?) ??
+                  [];
+              statItems.assignAll(
+                rawItems
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               statItems.clear();
             }
@@ -739,15 +845,31 @@ class EditorController extends GetxController {
             // 4. Populate Features & Icons items
             if (compName == 'features' || compName == 'benefits') {
               final rawItems = props['items'] as List? ?? [];
-              featureItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              featureItems.assignAll(
+                rawItems
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               featureItems.clear();
             }
 
             // 5. Populate Products & Pricing
-            if (compName == 'products' || compName == 'pricing' || compName == 'store' || compName == 'product_grid' || compName == 'pricing_grid') {
-              final rawItems = (props['items'] as List?) ?? (props['products'] as List?) ?? (props['plans'] as List?) ?? [];
-              productItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+            if (compName == 'products' ||
+                compName == 'pricing' ||
+                compName == 'store' ||
+                compName == 'product_grid' ||
+                compName == 'pricing_grid') {
+              final rawItems =
+                  (props['items'] as List?) ??
+                  (props['products'] as List?) ??
+                  (props['plans'] as List?) ??
+                  [];
+              productItems.assignAll(
+                rawItems
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               productItems.clear();
             }
@@ -755,7 +877,11 @@ class EditorController extends GetxController {
             // 6. Populate FAQ
             if (compName == 'faq') {
               final rawItems = props['items'] as List? ?? [];
-              faqItems.assignAll(rawItems.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              faqItems.assignAll(
+                rawItems
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               faqItems.clear();
             }
@@ -768,17 +894,27 @@ class EditorController extends GetxController {
 
             // 8. Populate Gallery
             if (compName == 'gallery') {
-              final rawImgs = props['images'] as List? ?? props['items'] as List? ?? [];
-              galleryImages.assignAll(rawImgs.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              final rawImgs =
+                  props['images'] as List? ?? props['items'] as List? ?? [];
+              galleryImages.assignAll(
+                rawImgs
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               galleryImages.clear();
             }
 
             // 9. Populate Footer
             if (compName == 'footer' || sectionId == 'sec_footer') {
-              footerCopyrightController.text = props['copyright']?.toString() ?? '';
+              footerCopyrightController.text =
+                  props['copyright']?.toString() ?? '';
               final rawLinks = props['links'] as List? ?? [];
-              footerLinks.assignAll(rawLinks.map((e) => Map<String, dynamic>.from(e as Map)).toList());
+              footerLinks.assignAll(
+                rawLinks
+                    .map((e) => Map<String, dynamic>.from(e as Map))
+                    .toList(),
+              );
             } else {
               footerLinks.clear();
             }
@@ -788,48 +924,98 @@ class EditorController extends GetxController {
               selectedImageProps.value = props;
               selectedImageFit.value = props['fit']?.toString() ?? 'crop';
               altTextController.text = props['alt']?.toString() ?? '';
-            } else if (compName == 'products' || compName == 'store' || compName == 'product_grid') {
+            } else if (compName == 'products' ||
+                compName == 'store' ||
+                compName == 'product_grid') {
               selectedElementContext.value = 'Products';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Products';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? 'Products',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'pricing' || compName == 'pricing_grid') {
               selectedElementContext.value = 'Pricing Plans';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Pricing';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? 'Pricing',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'features' || compName == 'benefits') {
               selectedElementContext.value = 'Features';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Features';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? 'Features',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'faq') {
               selectedElementContext.value = 'FAQ';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Frequently Asked Questions';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ??
+                    props['title'] ??
+                    'Frequently Asked Questions',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'contact' || compName == 'visit') {
               selectedElementContext.value = 'Contact Info';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Contact Us';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? 'Contact Us',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'testimonials' || compName == 'reviews') {
               selectedElementContext.value = 'Testimonials';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? 'Testimonials';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? 'Testimonials',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedImageProps.clear();
             } else if (compName == 'story' || compName == 'about') {
               final comp = compName.capitalizeFirst ?? 'Section';
               selectedElementContext.value = '$comp Section';
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? '';
-              subheadlineController.text = props['description'] ?? props['subheadline'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? '',
+              );
+              subheadlineController.text = _editableText(
+                props['description'] ?? props['subheadline'] ?? '',
+              );
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final img = props['image'];
@@ -847,8 +1033,12 @@ class EditorController extends GetxController {
             } else if (compName == 'gallery') {
               selectedElementContext.value = 'Gallery Section';
               selectedElementKey.value = 'headline';
-              textController.text = props['title'] ?? props['headline'] ?? '';
-              subheadlineController.text = props['subtitle'] ?? props['subheadline'] ?? '';
+              textController.text = _editableText(
+                props['title'] ?? props['headline'] ?? '',
+              );
+              subheadlineController.text = _editableText(
+                props['subtitle'] ?? props['subheadline'] ?? '',
+              );
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final items = props['items'] as List?;
@@ -867,8 +1057,15 @@ class EditorController extends GetxController {
               final comp = compName.capitalizeFirst ?? 'Section';
               selectedElementContext.value = comp;
               selectedElementKey.value = 'headline';
-              textController.text = props['headline'] ?? props['title'] ?? '';
-              subheadlineController.text = props['subheadline'] ?? props['subtitle'] ?? props['description'] ?? '';
+              textController.text = _editableText(
+                props['headline'] ?? props['title'] ?? '',
+              );
+              subheadlineController.text = _editableText(
+                props['subheadline'] ??
+                    props['subtitle'] ??
+                    props['description'] ??
+                    '',
+              );
               selectedElementSize.value = props['headlineSize'] ?? 'Large';
 
               final img = props['image'];
@@ -892,27 +1089,85 @@ class EditorController extends GetxController {
   }
 
   void _pushUndoState() {
+    _lastTypingKey = null;
     if (document.value != null) {
-      undoStack.add(jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>);
+      undoStack.add(
+        jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>,
+      );
       redoStack.clear();
+    }
+  }
+
+  /// Stored copy may encode line breaks as <br>; edit fields show real newlines.
+  static String _editableText(dynamic value) => (value?.toString() ?? '')
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
+
+  String? _lastTypingKey;
+  DateTime _lastTypingAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Typing produces one onChanged per keystroke. Snapshot only at the start of a
+  /// burst (new field, or a pause of 1.5s) so one undo reverts one edit.
+  void _pushUndoStateForTyping(String fieldKey) {
+    final now = DateTime.now();
+    final isNewBurst =
+        _lastTypingKey != fieldKey ||
+        now.difference(_lastTypingAt) > const Duration(milliseconds: 1500);
+    if (isNewBurst) {
+      _pushUndoState();
+    }
+    _lastTypingKey = fieldKey;
+    _lastTypingAt = now;
+  }
+
+  /// After undo/redo, text fields must show the restored document, not stale input.
+  void _refreshInputsAfterHistoryChange() {
+    _lastTypingKey = null;
+    final sectionId = selectedSectionId.value;
+    if (sectionId == null) return;
+    if (sectionId == 'sec_navigation' || sectionId == 'sec_footer') {
+      _populateSectionInputs(sectionId);
+      return;
+    }
+    final pages = document.value?['pages'] as List?;
+    final sections = (pages != null && pages.isNotEmpty)
+        ? (pages[0]['sections'] as List? ?? const [])
+        : const [];
+    final stillThere = sections.any((s) => s is Map && s['id'] == sectionId);
+    if (stillThere) {
+      _populateSectionInputs(sectionId);
+      return;
+    }
+    // Undoing an "add" (or redoing a delete) removed the section being
+    // edited: show the section list instead of a form for nothing.
+    selectedSectionId.value = null;
+    selectedSectionType.value = '';
+    selectedImageProps.clear();
+    if (isPanelOpen.value && selectedTab.value == 1) {
+      selectedTab.value = sections.isEmpty ? 0 : 2;
     }
   }
 
   void undo() {
     if (undoStack.isEmpty || document.value == null) return;
-    redoStack.add(jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>);
+    redoStack.add(
+      jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>,
+    );
     final prev = undoStack.removeLast();
     document.value = prev;
     syncDocumentToWebView();
+    _refreshInputsAfterHistoryChange();
     _saveCurrentDocument();
   }
 
   void redo() {
     if (redoStack.isEmpty || document.value == null) return;
-    undoStack.add(jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>);
+    undoStack.add(
+      jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>,
+    );
     final next = redoStack.removeLast();
     document.value = next;
     syncDocumentToWebView();
+    _refreshInputsAfterHistoryChange();
     _saveCurrentDocument();
   }
 
@@ -940,54 +1195,73 @@ class EditorController extends GetxController {
     } catch (_) {}
   }
 
+  /// The last instruction sent to the AI, so "try another version" can re-ask.
+  String _lastAiInstruction = '';
+
   Future<void> submitAiPrompt([String? instruction]) async {
-    final text = (instruction ??
-            (aiCustomPromptController.text.trim().isNotEmpty
-                ? aiCustomPromptController.text.trim()
-                : aiPromptController.text.trim()))
-        .trim();
-    if (document.value == null) return;
+    final text =
+        (instruction ??
+                (aiCustomPromptController.text.trim().isNotEmpty
+                    ? aiCustomPromptController.text.trim()
+                    : aiPromptController.text.trim()))
+            .trim();
+    if (document.value == null || isAiEditing.value) return;
 
     // Snapshot current document & palette as the "Before" baseline
-    stashedOriginalDoc.value = jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>;
+    stashedOriginalDoc.value =
+        jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>;
     stashedOriginalPalette.value = selectedColorPreset.value;
+    _lastAiInstruction = text;
+    await _requestAiProposal();
+  }
+
+  Future<void> _requestAiProposal() async {
+    final original = stashedOriginalDoc.value;
+    if (original == null) return;
     isAiEditing.value = true;
+    // Photos stored inline (base64) can be megabytes; the AI gets short
+    // tokens instead and they are put back in its proposal.
+    final inlineImages = <String, String>{};
 
     try {
-      Map<String, dynamic>? proposedDoc;
+      // No website id: the server only proposes, and nothing is saved until
+      // the user applies the change.
+      final res = await ApiClient.aiEdit(
+        instruction: _lastAiInstruction.isEmpty
+            ? 'Improve visual appeal and modernize styling'
+            : _lastAiInstruction,
+        targetSectionId: aiReviewScope.value == 'Entire website'
+            ? null
+            : selectedSectionId.value,
+        document: swapInlineImages(original, inlineImages),
+      ).timeout(const Duration(seconds: 70));
 
-      try {
-        final res = await ApiClient.aiEdit(
-          websiteId: websiteId.isNotEmpty ? websiteId : null,
-          instruction: text.isEmpty ? 'Improve visual appeal and modernize styling' : text,
-          targetSectionId: aiReviewScope.value == 'Entire website' ? null : selectedSectionId.value,
-          document: stashedOriginalDoc.value!,
-        ).timeout(const Duration(seconds: 40));
+      final website = res['website'] as Map<String, dynamic>?;
+      final rawDoc =
+          (res['document'] as Map<String, dynamic>?) ??
+          (website?['document'] as Map<String, dynamic>?);
+      final proposedDoc = rawDoc == null
+          ? null
+          : restoreEmptyMaps(
+                  restoreInlineImages(rawDoc, inlineImages),
+                  original,
+                )
+                as Map<String, dynamic>;
 
-        final website = res['website'] as Map<String, dynamic>?;
-        proposedDoc = (res['document'] as Map<String, dynamic>?) ??
-            (website?['document'] as Map<String, dynamic>?);
-      } catch (e) {
-        if (ApiClient.isSubscriptionLimitError(e)) {
-          SubscriptionView.open();
-          return;
-        }
-        debugPrint('OpenRouter edit error: $e');
+      if (proposedDoc == null ||
+          jsonEncode(proposedDoc) == jsonEncode(original)) {
+        AppSnackbar.info('editor_ai_no_change'.tr);
+        return;
       }
 
-      proposedDoc ??= _createAiProposalDocument(
-        baseDoc: stashedOriginalDoc.value!,
-        prompt: text.isEmpty ? 'Make modern improvements' : text,
-        variation: aiVariationIndex.value,
-      );
-
       stashedAiProposedDoc.value = proposedDoc;
-      aiChangeDiffs.value = _computeDocumentDiffs(stashedOriginalDoc.value!, proposedDoc);
+      aiChangeDiffs.value = _computeDocumentDiffs(original, proposedDoc);
       aiReviewMode.value = 'After';
       aiReviewStep.value = 'review';
 
       // Live update canvas to the proposed "After" state
-      document.value = jsonDecode(jsonEncode(proposedDoc)) as Map<String, dynamic>;
+      document.value =
+          jsonDecode(jsonEncode(proposedDoc)) as Map<String, dynamic>;
       selectedColorPreset.value = getPaletteNameForDoc(proposedDoc);
       syncDocumentToWebView();
 
@@ -997,51 +1271,128 @@ class EditorController extends GetxController {
       if (!(Get.isBottomSheetOpen ?? false)) {
         openAskAiSheet(directToReview: true);
       }
+    } catch (e) {
+      if (ApiClient.isSubscriptionLimitError(e)) {
+        SubscriptionView.open();
+        return;
+      }
+      debugPrint('AI edit error: $e');
+      AppSnackbar.error('editor_ai_unavailable'.tr);
     } finally {
       isAiEditing.value = false;
     }
+  }
+
+  /// Copy of [doc] with every long `data:` URI replaced by a token; the
+  /// originals are recorded in [stash].
+  static dynamic swapInlineImages(dynamic doc, Map<String, String> stash) {
+    if (doc is String && doc.startsWith('data:') && doc.length > 200) {
+      final token = 'inline-image-${stash.length}';
+      stash[token] = doc;
+      return token;
+    }
+    if (doc is Map) {
+      return <String, dynamic>{
+        for (final e in doc.entries)
+          '${e.key}': swapInlineImages(e.value, stash),
+      };
+    }
+    if (doc is List) return [for (final v in doc) swapInlineImages(v, stash)];
+    return doc;
+  }
+
+  static dynamic restoreInlineImages(dynamic doc, Map<String, String> stash) {
+    if (stash.isEmpty) return doc;
+    if (doc is String) return stash[doc] ?? doc;
+    if (doc is Map) {
+      return <String, dynamic>{
+        for (final e in doc.entries)
+          '${e.key}': restoreInlineImages(e.value, stash),
+      };
+    }
+    if (doc is List)
+      return [for (final v in doc) restoreInlineImages(v, stash)];
+    return doc;
+  }
+
+  /// The server is PHP, where an empty JSON object comes back as `[]`. Where
+  /// the document had a map (section styles, props, ...), keep it a map so
+  /// the editor's `Map` reads don't fail on the AI's proposal.
+  static dynamic restoreEmptyMaps(dynamic proposed, dynamic original) {
+    if (proposed is List && proposed.isEmpty && original is Map) {
+      return <String, dynamic>{};
+    }
+    if (proposed is Map) {
+      final out = <String, dynamic>{};
+      proposed.forEach((key, value) {
+        final before = original is Map ? original[key] : null;
+        if (value is List &&
+            value.isEmpty &&
+            (before is Map ||
+                const {'styles', 'props', 'settings'}.contains(key))) {
+          out['$key'] = <String, dynamic>{};
+        } else {
+          out['$key'] = restoreEmptyMaps(value, before);
+        }
+      });
+      return out;
+    }
+    if (proposed is List) {
+      if (original is List) {
+        // Sections and items are matched by id when they have one.
+        final byId = <dynamic, dynamic>{
+          for (final o in original)
+            if (o is Map && o['id'] != null) o['id']: o,
+        };
+        return [
+          for (var i = 0; i < proposed.length; i++)
+            restoreEmptyMaps(
+              proposed[i],
+              proposed[i] is Map && byId.containsKey(proposed[i]['id'])
+                  ? byId[proposed[i]['id']]
+                  : (i < original.length ? original[i] : null),
+            ),
+        ];
+      }
+      return [for (final v in proposed) restoreEmptyMaps(v, null)];
+    }
+    return proposed;
   }
 
   void toggleAiReviewMode(String mode) {
     aiReviewMode.value = mode;
     if (mode == 'Before') {
       if (stashedOriginalDoc.value != null) {
-        document.value = jsonDecode(jsonEncode(stashedOriginalDoc.value!)) as Map<String, dynamic>;
+        document.value =
+            jsonDecode(jsonEncode(stashedOriginalDoc.value!))
+                as Map<String, dynamic>;
         selectedColorPreset.value = stashedOriginalPalette.value;
         syncDocumentToWebView();
       }
     } else {
       if (stashedAiProposedDoc.value != null) {
-        document.value = jsonDecode(jsonEncode(stashedAiProposedDoc.value!)) as Map<String, dynamic>;
-        selectedColorPreset.value = getPaletteNameForDoc(stashedAiProposedDoc.value!);
+        document.value =
+            jsonDecode(jsonEncode(stashedAiProposedDoc.value!))
+                as Map<String, dynamic>;
+        selectedColorPreset.value = getPaletteNameForDoc(
+          stashedAiProposedDoc.value!,
+        );
         syncDocumentToWebView();
       }
     }
   }
 
-  void tryAnotherAiVersion() {
-    if (stashedOriginalDoc.value == null) return;
-    aiVariationIndex.value = (aiVariationIndex.value + 1) % 4;
-    final prompt = aiCustomPromptController.text.trim();
-    final newVariationDoc = _createAiProposalDocument(
-      baseDoc: stashedOriginalDoc.value!,
-      prompt: prompt.isEmpty ? 'Switch palette and layout' : prompt,
-      variation: aiVariationIndex.value,
-    );
-    stashedAiProposedDoc.value = newVariationDoc;
-    aiChangeDiffs.value = _computeDocumentDiffs(stashedOriginalDoc.value!, newVariationDoc);
-
-    // If currently previewing "After", live update canvas
-    if (aiReviewMode.value == 'After') {
-      document.value = jsonDecode(jsonEncode(newVariationDoc)) as Map<String, dynamic>;
-      selectedColorPreset.value = getPaletteNameForDoc(newVariationDoc);
-      syncDocumentToWebView();
-    }
+  Future<void> tryAnotherAiVersion() async {
+    if (stashedOriginalDoc.value == null || isAiEditing.value) return;
+    aiVariationIndex.value++;
+    await _requestAiProposal();
   }
 
   void discardAiProposal() {
     if (stashedOriginalDoc.value != null) {
-      document.value = jsonDecode(jsonEncode(stashedOriginalDoc.value!)) as Map<String, dynamic>;
+      document.value =
+          jsonDecode(jsonEncode(stashedOriginalDoc.value!))
+              as Map<String, dynamic>;
       selectedColorPreset.value = stashedOriginalPalette.value;
       syncDocumentToWebView();
     }
@@ -1062,8 +1413,12 @@ class EditorController extends GetxController {
   void applyAiProposal() {
     if (stashedAiProposedDoc.value != null) {
       _pushUndoState();
-      document.value = jsonDecode(jsonEncode(stashedAiProposedDoc.value!)) as Map<String, dynamic>;
-      selectedColorPreset.value = getPaletteNameForDoc(stashedAiProposedDoc.value!);
+      document.value =
+          jsonDecode(jsonEncode(stashedAiProposedDoc.value!))
+              as Map<String, dynamic>;
+      selectedColorPreset.value = getPaletteNameForDoc(
+        stashedAiProposedDoc.value!,
+      );
       syncDocumentToWebView();
       _saveCurrentDocument();
     }
@@ -1081,7 +1436,9 @@ class EditorController extends GetxController {
     );
     try {
       final doc = document.value;
-      final siteName = doc != null ? (doc['site']?['name']?.toString() ?? 'Your website') : 'Your website';
+      final siteName = doc != null
+          ? (doc['site']?['name']?.toString() ?? 'Your website')
+          : 'Your website';
       NotificationService.instance.showAiModificationNotification(
         siteName: siteName,
         summary: 'Changes applied to canvas',
@@ -1099,7 +1456,8 @@ class EditorController extends GetxController {
     final primary = colors?['primary']?.toString();
     if (bg != null) {
       for (final preset in colorPresets) {
-        if (preset.themeColors['background']?.toLowerCase() == bg.toLowerCase()) {
+        if (preset.themeColors['background']?.toLowerCase() ==
+            bg.toLowerCase()) {
           return preset.name;
         }
       }
@@ -1111,7 +1469,9 @@ class EditorController extends GetxController {
           l.contains('fce7f3')) {
         return 'Blush';
       }
-      if (l.contains('f0fdf4') || l.contains('dcfce7') || l.contains('15803d')) {
+      if (l.contains('f0fdf4') ||
+          l.contains('dcfce7') ||
+          l.contains('15803d')) {
         return 'Matcha';
       }
       if (l.contains('f0f9ff') ||
@@ -1135,7 +1495,9 @@ class EditorController extends GetxController {
           p.contains('f472b6')) {
         return 'Blush';
       }
-      if (p.contains('15803d') || p.contains('16a34a') || p.contains('22c55e')) {
+      if (p.contains('15803d') ||
+          p.contains('16a34a') ||
+          p.contains('22c55e')) {
         return 'Matcha';
       }
       if (p.contains('2563eb') || p.contains('0284c7')) {
@@ -1174,7 +1536,10 @@ class EditorController extends GetxController {
         for (final sec in sections) {
           if (sec['component'] == 'hero') {
             final props = sec['props'] as Map<String, dynamic>?;
-            return props?['subheadline'] ?? props?['subtitle'] ?? props?['description'] ?? '';
+            return props?['subheadline'] ??
+                props?['subtitle'] ??
+                props?['description'] ??
+                '';
           }
         }
       }
@@ -1209,60 +1574,56 @@ class EditorController extends GetxController {
     final oldPalette = getPaletteNameForDoc(beforeDoc);
     final newPalette = getPaletteNameForDoc(afterDoc);
     if (oldPalette != newPalette) {
-      diffs.add({
-        'type': 'Palette',
-        'old': oldPalette,
-        'new': newPalette,
-      });
+      diffs.add({'type': 'Palette', 'old': oldPalette, 'new': newPalette});
     }
 
     // 2. Headline diff
     final oldHeadline = getHeroHeadlineForDoc(beforeDoc);
     final newHeadline = getHeroHeadlineForDoc(afterDoc);
-    if (oldHeadline.isNotEmpty && newHeadline.isNotEmpty && oldHeadline != newHeadline) {
-      diffs.add({
-        'type': 'Headline',
-        'old': oldHeadline,
-        'new': newHeadline,
-      });
+    if (oldHeadline.isNotEmpty &&
+        newHeadline.isNotEmpty &&
+        oldHeadline != newHeadline) {
+      diffs.add({'type': 'Headline', 'old': oldHeadline, 'new': newHeadline});
     }
 
     // 3. Subheadline diff
     final oldSub = getHeroSubheadlineForDoc(beforeDoc);
     final newSub = getHeroSubheadlineForDoc(afterDoc);
     if (oldSub.isNotEmpty && newSub.isNotEmpty && oldSub != newSub) {
-      diffs.add({
-        'type': 'Description',
-        'old': oldSub,
-        'new': newSub,
-      });
+      diffs.add({'type': 'Description', 'old': oldSub, 'new': newSub});
     }
 
     // 4. CTA button diff
     final oldCta = getHeroCtaForDoc(beforeDoc);
     final newCta = getHeroCtaForDoc(afterDoc);
     if (oldCta.isNotEmpty && newCta.isNotEmpty && oldCta != newCta) {
-      diffs.add({
-        'type': 'Button',
-        'old': oldCta,
-        'new': newCta,
-      });
+      diffs.add({'type': 'Button', 'old': oldCta, 'new': newCta});
     }
 
     // 5. Section changes (added / removed)
-    final oldSections = (beforeDoc['pages'] as List?)?[0]?['sections'] as List? ?? [];
-    final newSections = (afterDoc['pages'] as List?)?[0]?['sections'] as List? ?? [];
+    final oldSections =
+        (beforeDoc['pages'] as List?)?[0]?['sections'] as List? ?? [];
+    final newSections =
+        (afterDoc['pages'] as List?)?[0]?['sections'] as List? ?? [];
     if (newSections.length > oldSections.length) {
-      final added = newSections.where((ns) => !oldSections.any((os) => os['id'] == ns['id'])).toList();
-      final names = added.map((s) => s['component']?.toString() ?? 'section').join(', ');
+      final added = newSections
+          .where((ns) => !oldSections.any((os) => os['id'] == ns['id']))
+          .toList();
+      final names = added
+          .map((s) => s['component']?.toString() ?? 'section')
+          .join(', ');
       diffs.add({
         'type': 'Added Section',
         'old': '${oldSections.length} sections',
         'new': '+ $names (${newSections.length} total)',
       });
     } else if (newSections.length < oldSections.length) {
-      final removed = oldSections.where((os) => !newSections.any((ns) => ns['id'] == os['id'])).toList();
-      final names = removed.map((s) => s['component']?.toString() ?? 'section').join(', ');
+      final removed = oldSections
+          .where((os) => !newSections.any((ns) => ns['id'] == os['id']))
+          .toList();
+      final names = removed
+          .map((s) => s['component']?.toString() ?? 'section')
+          .join(', ');
       diffs.add({
         'type': 'Removed Section',
         'old': '- $names (${oldSections.length} total)',
@@ -1275,11 +1636,7 @@ class EditorController extends GetxController {
       final oldP = getPaletteNameForDoc(beforeDoc);
       final newP = getPaletteNameForDoc(afterDoc);
       if (oldP != newP) {
-        diffs.add({
-          'type': 'Palette',
-          'old': oldP,
-          'new': newP,
-        });
+        diffs.add({'type': 'Palette', 'old': oldP, 'new': newP});
       } else {
         diffs.add({
           'type': 'Content',
@@ -1292,348 +1649,26 @@ class EditorController extends GetxController {
     return diffs;
   }
 
-  Map<String, dynamic> _createAiProposalDocument({
-    required Map<String, dynamic> baseDoc,
-    required String prompt,
-    int variation = 0,
-  }) {
-    final docCopy = jsonDecode(jsonEncode(baseDoc)) as Map<String, dynamic>;
-    final lowerPrompt = prompt.toLowerCase();
-
-    // Check if user requested a specific color or palette in prompt
-    ColorPreset? requestedPreset;
-    if (lowerPrompt.contains('pink') ||
-        lowerPrompt.contains('rose') ||
-        lowerPrompt.contains('blush') ||
-        lowerPrompt.contains('magenta')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Blush',
-        orElse: () => colorPresets[4],
-      );
-    } else if (lowerPrompt.contains('green') ||
-        lowerPrompt.contains('matcha') ||
-        lowerPrompt.contains('emerald') ||
-        lowerPrompt.contains('mint') ||
-        lowerPrompt.contains('nature')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Matcha',
-        orElse: () => colorPresets[2],
-      );
-    } else if (lowerPrompt.contains('blue') ||
-        lowerPrompt.contains('ocean') ||
-        lowerPrompt.contains('sky') ||
-        lowerPrompt.contains('riviera') ||
-        lowerPrompt.contains('azure')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Riviera',
-        orElse: () => colorPresets[3],
-      );
-    } else if (lowerPrompt.contains('dark') ||
-        lowerPrompt.contains('espresso') ||
-        lowerPrompt.contains('black') ||
-        lowerPrompt.contains('night')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Espresso',
-        orElse: () => colorPresets[1],
-      );
-    } else if (lowerPrompt.contains('crema') ||
-        lowerPrompt.contains('cream') ||
-        lowerPrompt.contains('warm') ||
-        lowerPrompt.contains('coffee') ||
-        lowerPrompt.contains('latte')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Crema',
-        orElse: () => colorPresets[0],
-      );
-    } else if (lowerPrompt.contains('mono') ||
-        lowerPrompt.contains('monochrome') ||
-        lowerPrompt.contains('minimal') ||
-        lowerPrompt.contains('white') ||
-        lowerPrompt.contains('clean')) {
-      requestedPreset = colorPresets.firstWhere(
-        (p) => p.name == 'Mono',
-        orElse: () => colorPresets[5],
-      );
-    }
-
-    ColorPreset targetPreset;
-    if (requestedPreset != null) {
-      targetPreset = requestedPreset;
-    } else {
-      if (variation == 1) {
-        targetPreset = colorPresets.firstWhere(
-          (p) => p.name == 'Matcha',
-          orElse: () => colorPresets[2],
-        );
-      } else if (variation == 2) {
-        targetPreset = colorPresets.firstWhere(
-          (p) => p.name == 'Riviera',
-          orElse: () => colorPresets[3],
-        );
-      } else if (variation == 3) {
-        targetPreset = colorPresets.firstWhere(
-          (p) => p.name == 'Blush',
-          orElse: () => colorPresets[4],
-        );
-      } else {
-        final currentPal = getPaletteNameForDoc(baseDoc);
-        targetPreset = currentPal == 'Espresso'
-            ? colorPresets.firstWhere((p) => p.name == 'Crema', orElse: () => colorPresets[0])
-            : colorPresets.firstWhere((p) => p.name == 'Espresso', orElse: () => colorPresets[1]);
-      }
-    }
-
-    // Apply preset colors
-    docCopy['site'] ??= {};
-    docCopy['site']['theme'] ??= {};
-    docCopy['site']['theme']['colors'] = {
-      ...(docCopy['site']['theme']['colors'] ?? {}),
-      ...targetPreset.themeColors,
-    };
-
-    // Update hero copy based on prompt if prompt is descriptive
-    final pages = docCopy['pages'] as List?;
-    if (pages != null && pages.isNotEmpty) {
-      final sections = pages[0]['sections'] as List?;
-      if (sections != null) {
-        for (final sec in sections) {
-          if (sec['component'] == 'hero') {
-            final props = sec['props'] as Map<String, dynamic>? ?? {};
-            if (lowerPrompt.contains('bakery') || lowerPrompt.contains('leeds')) {
-              docCopy['site']['name'] = 'Kirkgate Bakery';
-              props['headline'] = 'Artisan Sourdough & Pastries, baked fresh in Leeds';
-              props['subheadline'] =
-                  'Small-batch organic bakery on Kirkgate. Fresh loaves, morning buns, and specialty coffee every day from 7am.';
-              props['ctaText'] = "View today's menu";
-            } else if (lowerPrompt.contains('ceramic') ||
-                lowerPrompt.contains('artist') ||
-                lowerPrompt.contains('portfolio')) {
-              docCopy['site']['name'] = 'Studio Earth & Fire';
-              props['headline'] = 'Handcrafted Ceramics & Functional Art';
-              props['subheadline'] =
-                  'Sculptural stoneware and tableware made with local clay in our Portland studio.';
-              props['ctaText'] = 'Explore gallery';
-            } else if (lowerPrompt.contains('dinner') || lowerPrompt.contains('pop-up')) {
-              docCopy['site']['name'] = 'Solstice Table';
-              props['headline'] = 'A Five-Course Seasonal Pop-Up Dinner';
-              props['subheadline'] =
-                  'An intimate evening celebrating hyper-seasonal ingredients, open-fire cooking, and natural wines.';
-              props['ctaText'] = 'Reserve a seat';
-            } else if (lowerPrompt.contains('punchy') || variation == 1) {
-              props['headline'] = 'Freshly Roasted Single-Origin Coffee';
-              props['subheadline'] =
-                  'Crafted by hand in Portland, delivered to your door within 48 hours of roasting.';
-            } else if (variation == 2) {
-              props['headline'] = 'Mindfully Sourced, Roasted with Care';
-              props['subheadline'] =
-                  'Single-origin beans direct from farms we visit, celebrating distinct terroir in every cup.';
-            }
-            sec['props'] = props;
-            break;
-          }
-        }
-      }
-
-      // 2. Intelligent Component Generation: Handle user requests to add products, catalog, store, pricing
-      final wantsProducts = lowerPrompt.contains('product') ||
-          lowerPrompt.contains('store') ||
-          lowerPrompt.contains('shop') ||
-          lowerPrompt.contains('catalog') ||
-          lowerPrompt.contains('pricing') ||
-          lowerPrompt.contains('item') ||
-          lowerPrompt.contains('buy') ||
-          lowerPrompt.contains('plan');
-
-      if (wantsProducts) {
-        final sections = (pages[0]['sections'] as List?) ?? [];
-        final existingSec = sections.firstWhereOrNull(
-          (s) => s is Map && (s['component'] == 'products' || s['component'] == 'store' || s['component'] == 'pricing'),
-        );
-
-        final isBakery = lowerPrompt.contains('bakery') || (docCopy['site']?['name']?.toString().toLowerCase().contains('bakery') ?? false);
-        final isCeramic = lowerPrompt.contains('ceramic') || lowerPrompt.contains('artist');
-
-        List<Map<String, dynamic>> productItems;
-        String secTitle = 'Featured Products';
-        String secSub = 'Carefully curated items crafted with exceptional quality.';
-
-        if (isBakery) {
-          secTitle = 'Fresh Bakes & Pastries';
-          secSub = 'Handmade daily using organic flour and slow cold fermentation.';
-          productItems = [
-            {
-              'name': 'Artisan Country Sourdough',
-              'price': '\$8.50',
-              'description': 'Crispy golden crust, open airy crumb, naturally leavened.',
-              'image': 'https://images.unsplash.com/photo-1589367920969-ab8e050bbb04?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Cardamom Morning Bun',
-              'price': '\$4.75',
-              'description': 'Laminated pastry rolled with freshly ground green cardamom sugar.',
-              'image': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Almond Twice-Baked Croissant',
-              'price': '\$5.25',
-              'description': 'Filled with rich almond frangipane and topped with toasted sliced almonds.',
-              'image': 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80',
-            },
-          ];
-        } else if (isCeramic) {
-          secTitle = 'Studio Collection';
-          secSub = 'Small batch stoneware made with locally sourced clays.';
-          productItems = [
-            {
-              'name': 'Speckled Stoneware Mug',
-              'price': '\$38.00',
-              'description': 'Comfortable handle, unglazed raw exterior with satin white interior.',
-              'image': 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Minimalist Pouring Carafe',
-              'price': '\$65.00',
-              'description': 'Hand-thrown sculptural carafe ideal for pour-over coffee or wine.',
-              'image': 'https://images.unsplash.com/photo-1578749556568-bc2c40e68b61?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Fluted Ceramic Bowl',
-              'price': '\$48.00',
-              'description': 'Earthy warm terracotta bowl with delicate hand-carved ridges.',
-              'image': 'https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=600&q=80',
-            },
-          ];
-        } else {
-          secTitle = 'Our Products';
-          secSub = 'Explore our handcrafted products and premium selections.';
-          productItems = [
-            {
-              'name': 'Signature Reserve',
-              'price': '\$24.00',
-              'description': 'Handcrafted premium quality with natural organic finishes.',
-              'image': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Everyday Essential',
-              'price': '\$18.50',
-              'description': 'Designed for daily comfort, built to last with durable materials.',
-              'image': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80',
-            },
-            {
-              'name': 'Special Edition Kit',
-              'price': '\$39.00',
-              'description': 'Exclusive collection featuring our most beloved creations.',
-              'image': 'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=600&q=80',
-            },
-          ];
-        }
-
-        if (existingSec != null) {
-          final existingProps = (existingSec as Map)['props'] as Map<String, dynamic>? ?? {};
-          existingProps['title'] = secTitle;
-          existingProps['subtitle'] = secSub;
-          existingProps['items'] = productItems;
-          existingSec['props'] = existingProps;
-        } else {
-          final ts = DateTime.now().millisecondsSinceEpoch;
-          final newSec = {
-            'id': 'sec_products_$ts',
-            'component': 'products',
-            'variant': 'grid_3col',
-            'order': 1,
-            'props': {
-              'title': secTitle,
-              'subtitle': secSub,
-              'items': productItems,
-            },
-            'styles': {'background': 'surface'},
-          };
-          final heroIdx = sections.indexWhere((s) => s is Map && s['component'] == 'hero');
-          if (heroIdx != -1) {
-            sections.insert(heroIdx + 1, newSec);
-          } else {
-            sections.insert(0, newSec);
-          }
-          for (int i = 0; i < sections.length; i++) {
-            if (sections[i] is Map) {
-              sections[i]['order'] = i;
-            }
-          }
-          pages[0]['sections'] = sections;
-        }
-      }
-
-      // 3. Intelligent FAQ Generation
-      final wantsFaq = lowerPrompt.contains('faq') || lowerPrompt.contains('question') || lowerPrompt.contains('frequently');
-      if (wantsFaq) {
-        final sections = (pages[0]['sections'] as List?) ?? [];
-        final hasFaq = sections.any((s) => s is Map && s['component'] == 'faq');
-        if (!hasFaq) {
-          final ts = DateTime.now().millisecondsSinceEpoch;
-          final newSec = {
-            'id': 'sec_faq_$ts',
-            'component': 'faq',
-            'order': sections.length,
-            'props': {
-              'title': 'Frequently Asked Questions',
-              'subtitle': 'Everything you need to know about our products and ordering.',
-              'items': [
-                {
-                  'question': 'How do I place an order?',
-                  'answer': 'Select your favorite items from our catalog and check out securely online or in person.',
-                },
-                {
-                  'question': 'Where do you source your materials?',
-                  'answer': 'We work directly with certified organic producers and ethical craft suppliers.',
-                },
-                {
-                  'question': 'What is your satisfaction guarantee?',
-                  'answer': 'We stand behind our craft 100%. Reach out within 14 days and we will gladly make it right.',
-                },
-              ],
-            },
-            'styles': {'background': 'default'},
-          };
-          sections.add(newSec);
-          pages[0]['sections'] = sections;
-        }
-      }
-
-      // 4. Intelligent Contact Generation
-      final wantsContact = lowerPrompt.contains('contact') || lowerPrompt.contains('reach') || lowerPrompt.contains('visit') || lowerPrompt.contains('hours');
-      if (wantsContact) {
-        final sections = (pages[0]['sections'] as List?) ?? [];
-        final hasContact = sections.any((s) => s is Map && (s['component'] == 'contact' || s['component'] == 'visit'));
-        if (!hasContact) {
-          final ts = DateTime.now().millisecondsSinceEpoch;
-          final newSec = {
-            'id': 'sec_contact_$ts',
-            'component': 'contact',
-            'order': sections.length,
-            'props': {
-              'title': 'Get In Touch',
-              'email': 'hello@ourstudio.com',
-              'phone': '+1 (555) 234-5678',
-              'address': '423 Market Street, Suite 100, Portland, OR 97201',
-              'hours': 'Monday – Saturday: 8am – 6pm',
-            },
-            'styles': {'background': 'surface'},
-          };
-          sections.add(newSec);
-          pages[0]['sections'] = sections;
-        }
-      }
-    }
-
-    return docCopy;
-  }
-
   void addSection(String type) {
     if (document.value == null) return;
     _pushUndoState();
 
     final ts = DateTime.now().millisecondsSinceEpoch;
     final sectionId = 'sec_${type}_$ts';
+
+    // Neutral, translated placeholder copy: the editor is used for every
+    // kind of business, so new sections must not arrive with one shop's
+    // text. Photos come from the site itself where it has any.
+    final photos = _sitePhotos();
+    String photo(int i) => photos.isNotEmpty
+        ? photos[i % photos.length]
+        : _fallbackPhotos[i % _fallbackPhotos.length];
+    Map<String, dynamic> item(int i) => {
+      'name': 'ph_item_name'.trParams({'n': '${i + 1}'}),
+      'price': '',
+      'description': 'ph_item_desc'.tr,
+      'image': photo(i),
+    };
 
     Map<String, dynamic> newSec;
     switch (type.toLowerCase()) {
@@ -1642,20 +1677,12 @@ class EditorController extends GetxController {
           'id': sectionId,
           'component': 'hero',
           'variant': 'split_image',
-          'order': 0,
           'props': {
-            'headline': 'Small-batch coffee, roasted every Friday',
-            'subheadline':
-                'Single-origin beans from farms we visit, roasted in our Alberta Street shop and shipped the same day.',
-            'ctaText': 'Order beans',
-            'ctaLink': '#products',
-            'secondaryCtaText': 'Visit cafe',
-            'secondaryCtaLink': '#about',
-            'image': {
-              'src':
-                  'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=800&q=80',
-              'alt': 'Small Batch Roasting',
-            },
+            'headline': 'ph_hero_headline'.tr,
+            'subheadline': 'ph_hero_sub'.tr,
+            'ctaText': 'ph_cta_button'.tr,
+            'ctaLink': '#contact',
+            'image': {'src': photo(0), 'alt': ''},
           },
           'styles': {'background': 'default'},
         };
@@ -1666,33 +1693,10 @@ class EditorController extends GetxController {
           'id': sectionId,
           'component': 'products',
           'variant': 'grid_3col',
-          'order': 1,
           'props': {
-            'title': 'Fresh Roast Offerings',
-            'subtitle': 'Carefully selected beans from ethical farm partnerships.',
-            'items': [
-              {
-                'name': 'Ethiopia Yirgacheffe',
-                'price': '\$18.00',
-                'description': 'Floral jasmine, bergamot, and sweet peach notes.',
-                'image':
-                    'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=400&q=80',
-              },
-              {
-                'name': 'Colombia Huila Reserve',
-                'price': '\$17.50',
-                'description': 'Milk chocolate, caramel, and bright crisp apple.',
-                'image':
-                    'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=400&q=80',
-              },
-              {
-                'name': 'Guatemala Antigua',
-                'price': '\$19.00',
-                'description': 'Rich dark cocoa, toasted hazelnut, and warm spice.',
-                'image':
-                    'https://images.unsplash.com/photo-1511920170033-f8396924c348?auto=format&fit=crop&w=400&q=80',
-              },
-            ],
+            'title': 'ph_products_title'.tr,
+            'subtitle': 'ph_products_sub'.tr,
+            'items': [item(0), item(1), item(2)],
           },
           'styles': {'background': 'surface'},
         };
@@ -1703,17 +1707,10 @@ class EditorController extends GetxController {
           'id': sectionId,
           'component': 'story',
           'variant': 'split_image',
-          'order': 2,
           'props': {
-            'headline': 'Crafted in Alberta Street',
-            'description':
-                'We believe great coffee is an intentional craft. Every single origin lot is meticulously roasted on our vintage cast iron drum roaster.',
-            'highlights': ['Direct farm partnerships', 'Carbon neutral delivery', 'Roasted weekly'],
-            'image': {
-              'src':
-                  'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=800&q=80',
-              'alt': 'Coffee Roaster in Action',
-            },
+            'headline': 'ph_story_headline'.tr,
+            'description': 'ph_story_body'.tr,
+            'image': {'src': photo(1), 'alt': ''},
           },
           'styles': {'background': 'default'},
         };
@@ -1723,26 +1720,11 @@ class EditorController extends GetxController {
         newSec = {
           'id': sectionId,
           'component': 'gallery',
-          'order': 3,
           'props': {
-            'title': 'The Roastery Atmosphere',
-            'subtitle': 'A glance into our daily roasting rituals.',
+            'title': 'ph_gallery_title'.tr,
+            'subtitle': 'ph_gallery_sub'.tr,
             'items': [
-              {
-                'src':
-                    'https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=600&q=80',
-                'caption': 'Pour Over Bar',
-              },
-              {
-                'src':
-                    'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80',
-                'caption': 'Single Origin Green Beans',
-              },
-              {
-                'src':
-                    'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=600&q=80',
-                'caption': 'Fresh Morning Brew',
-              },
+              for (var i = 0; i < 3; i++) {'src': photo(i), 'caption': ''},
             ],
           },
           'styles': {'background': 'surface'},
@@ -1753,12 +1735,9 @@ class EditorController extends GetxController {
         newSec = {
           'id': sectionId,
           'component': 'text',
-          'order': 4,
           'props': {
-            'headline': 'The Philosophy of Slow Coffee',
-            'subheadline': 'Patience in cultivation, discipline in roasting.',
-            'content':
-                'Coffee is more than morning caffeine. It is the culmination of hundreds of hands working in harmony across continents.',
+            'headline': 'ph_text_headline'.tr,
+            'subheadline': 'ph_text_sub'.tr,
           },
           'styles': {'background': 'default'},
         };
@@ -1768,14 +1747,13 @@ class EditorController extends GetxController {
         newSec = {
           'id': sectionId,
           'component': 'visit',
-          'order': 5,
           'props': {
-            'title': 'Visit Our Cafe',
-            'subtitle': 'Open daily 7am - 6pm on Alberta Street.',
-            'address': '1240 NE Alberta St, Portland, OR',
-            'phone': '(503) 555-0192',
-            'email': 'hello@lumencoffee.local',
-            'hours': 'Mon-Sun: 7:00 AM - 6:00 PM',
+            'title': 'ph_visit_title'.tr,
+            // Left empty (hidden on the page) until the owner fills them in.
+            'address': '',
+            'phone': '',
+            'email': '',
+            'hours': '',
           },
           'styles': {'background': 'surface'},
         };
@@ -1792,23 +1770,29 @@ class EditorController extends GetxController {
           'id': sectionId,
           'component': 'cta',
           'variant': 'centered',
-          'order': 5,
           'props': {
-            'headline': 'Roasted Fresh Every Friday',
-            'description': 'Order today and experience artisanal coffee shipped direct to your kitchen.',
-            'buttonText': 'Order Coffee Now',
-            'buttonLink': '#products',
+            'headline': 'ph_cta_headline'.tr,
+            'description': 'ph_cta_desc'.tr,
+            'buttonText': 'ph_cta_button'.tr,
+            'buttonLink': '#contact',
           },
           'styles': {'background': 'accent'},
         };
         break;
     }
+    newSec['order'] = 0;
 
-    final docCopy = jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>;
+    final docCopy =
+        jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>;
     final pages = docCopy['pages'] as List? ?? [];
     if (pages.isEmpty) {
       docCopy['pages'] = [
-        {'id': 'page_home', 'slug': '/', 'title': 'Home', 'sections': [newSec]}
+        {
+          'id': 'page_home',
+          'slug': '/',
+          'title': 'Home',
+          'sections': [newSec],
+        },
       ];
     } else {
       final currentSections = (pages[0]['sections'] as List? ?? []);
@@ -1818,25 +1802,41 @@ class EditorController extends GetxController {
     }
 
     document.value = docCopy;
-    selectedSectionId.value = sectionId;
-    final compCapitalized = type.capitalizeFirst ?? 'Section';
-    selectedElementContext.value = 'Heading in $compCapitalized';
-    selectedElementKey.value = 'headline';
-    textController.text = newSec['props']['headline'] ?? newSec['props']['title'] ?? '';
-    subheadlineController.text = newSec['props']['subheadline'] ?? newSec['props']['subtitle'] ?? '';
-    selectedElementSize.value = 'Large';
-
     syncDocumentToWebView();
-    selectedTab.value = 1;
-    isPanelOpen.value = true;
+    // selectSection fills the Edit form for the new section's type, opens
+    // the Edit tab and scrolls the canvas to it.
+    selectSection(sectionId);
+    _scrollCanvasToSection(sectionId);
 
     _saveCurrentDocument();
+  }
 
-    _showSnackbar(
-      'Section Added',
-      'Added $compCapitalized section to page',
-      backgroundColor: Colors.white.withValues(alpha: 0.95),
-    );
+  static const _fallbackPhotos = [
+    'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80',
+    'https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80',
+    'https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=1200&q=80',
+  ];
+
+  /// Photo URLs already used on the site, so new sections match it.
+  List<String> _sitePhotos() {
+    final found = <String>{};
+    void visit(dynamic node) {
+      if (found.length >= 6) return;
+      if (node is Map) {
+        for (final key in const ['src', 'image', 'imageSrc', 'url']) {
+          final v = node[key];
+          if (v is String && v.startsWith('http') && !v.endsWith('.svg')) {
+            found.add(v);
+          }
+        }
+        node.values.forEach(visit);
+      } else if (node is List) {
+        node.forEach(visit);
+      }
+    }
+
+    visit(document.value?['pages']);
+    return found.toList();
   }
 
   void _showSnackbar(
@@ -1882,18 +1882,24 @@ class EditorController extends GetxController {
     final doc = jsonDecode(jsonEncode(document.value!)) as Map<String, dynamic>;
     final pages = doc['pages'] as List?;
     if (pages != null && pages.isNotEmpty) {
-      final sections = (pages[0]['sections'] as List? ?? []).cast<Map<String, dynamic>>();
+      final sections = (pages[0]['sections'] as List? ?? [])
+          .cast<Map<String, dynamic>>();
 
       // Determine target section
       String targetId = '';
-      if (selectedSectionId.value != null && selectedSectionId.value!.isNotEmpty) {
-        final currentSec = sections.firstWhereOrNull((s) => s['id'] == selectedSectionId.value);
+      if (selectedSectionId.value != null &&
+          selectedSectionId.value!.isNotEmpty) {
+        final currentSec = sections.firstWhereOrNull(
+          (s) => s['id'] == selectedSectionId.value,
+        );
         if (currentSec != null) {
           targetId = currentSec['id'] as String;
         }
       }
       if (targetId.isEmpty) {
-        final imgSec = sections.firstWhereOrNull((s) => s['component'] == 'image');
+        final imgSec = sections.firstWhereOrNull(
+          (s) => s['component'] == 'image',
+        );
         if (imgSec != null) {
           targetId = imgSec['id'] as String;
         } else if (sections.isNotEmpty) {
@@ -1913,9 +1919,13 @@ class EditorController extends GetxController {
             sec['props']['url'] = chosen.url;
             sec['props']['src'] = chosen.url;
             sec['props']['filename'] = chosen.filename;
-            sec['props']['alt'] = chosen.alt.isNotEmpty ? chosen.alt : 'Website visual';
+            sec['props']['alt'] = chosen.alt.isNotEmpty
+                ? chosen.alt
+                : 'Website visual';
             selectedSectionType.value = 'image';
-            selectedImageProps.value = Map<String, dynamic>.from(sec['props'] as Map);
+            selectedImageProps.value = Map<String, dynamic>.from(
+              sec['props'] as Map,
+            );
             altTextController.text = sec['props']['alt'] ?? '';
           } else if (comp == 'story' || comp == 'about' || comp == 'hero') {
             sec['props']['image'] = {
@@ -1934,7 +1944,8 @@ class EditorController extends GetxController {
             };
             altTextController.text = chosen.alt;
           } else if (comp == 'gallery') {
-            final items = (sec['props']['items'] as List? ?? []).cast<Map<String, dynamic>>();
+            final items = (sec['props']['items'] as List? ?? [])
+                .cast<Map<String, dynamic>>();
             if (items.isNotEmpty) {
               items[0]['src'] = chosen.url;
               items[0]['caption'] = chosen.filename;
@@ -1976,19 +1987,13 @@ class EditorController extends GetxController {
     document.value = doc;
     syncDocumentToWebView();
     _saveCurrentDocument();
-
-    _showSnackbar(
-      'Image Updated',
-      'Updated to "${chosen.filename}".',
-      backgroundColor: Colors.white.withValues(alpha: 0.95),
-    );
   }
 
   Future<void> uploadImageFromDevice({bool applyImmediately = false}) async {
     if (uploadedImages.length >= maxImageUploadLimit) {
       _showSnackbar(
-        'Upload Limit Reached',
-        'You have reached the limit of $maxImageUploadLimit images.',
+        'common_error'.tr,
+        'editor_upload_limit'.trParams({'max': '$maxImageUploadLimit'}),
         backgroundColor: const Color(0xFFEF4444),
         colorText: Colors.white,
       );
@@ -2013,19 +2018,56 @@ class EditorController extends GetxController {
       if (pickedFile == null) return; // user cancelled
 
       final bytes = await pickedFile.readAsBytes();
-      final name = pickedFile.name.isNotEmpty ? pickedFile.name : 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final name = pickedFile.name.isNotEmpty
+          ? pickedFile.name
+          : 'upload_${DateTime.now().millisecondsSinceEpoch}.jpg';
       final ext = name.split('.').last.toLowerCase();
-      final mime = ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+      final mime = ext == 'png'
+          ? 'image/png'
+          : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
       final base64Data = base64Encode(bytes);
       final dataUrl = 'data:$mime;base64,$base64Data';
       final newId = 'img_${DateTime.now().millisecondsSinceEpoch}';
+
+      // Store the file on the server so the site document keeps a short,
+      // hosted URL instead of a multi-megabyte base64 string.
+      isUploadingImage.value = true;
+      String? hostedUrl;
+      try {
+        final res = await ApiClient.uploadMediaAsset(
+          url: dataUrl,
+          filename: name,
+          mimeType: mime,
+          fileSize: bytes.length,
+          websiteId: websiteId.isNotEmpty ? websiteId : null,
+        );
+        final asset = res?['asset'];
+        final url = asset is Map ? asset['url'] : null;
+        if (url is String && url.startsWith('http')) hostedUrl = url;
+      } catch (e) {
+        debugPrint('uploadMediaAsset error: $e');
+      } finally {
+        isUploadingImage.value = false;
+      }
+      if (hostedUrl == null) {
+        _showSnackbar(
+          'common_error'.tr,
+          'editor_image_upload_failed'.tr,
+          backgroundColor: const Color(0xFFEF4444),
+          colorText: Colors.white,
+        );
+        return;
+      }
 
       final newUploaded = UploadedImage(
         id: newId,
         filename: name,
         dimensions: 'Original ratio',
-        url: dataUrl,
-        alt: name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll('-', ' ').replaceAll('_', ' '),
+        url: hostedUrl,
+        alt: name
+            .replaceAll(RegExp(r'\.[^.]+$'), '')
+            .replaceAll('-', ' ')
+            .replaceAll('_', ' '),
       );
 
       uploadedImages.insert(0, newUploaded);
@@ -2039,15 +2081,20 @@ class EditorController extends GetxController {
         }
       } else {
         _showSnackbar(
-          'Image Uploaded',
-          'Added "$name" (${uploadedImages.length}/$maxImageUploadLimit stored).',
+          'editor_image_uploaded'.tr,
+          '${uploadedImages.length}/$maxImageUploadLimit',
           backgroundColor: Colors.white.withValues(alpha: 0.95),
         );
       }
     } catch (e) {
       debugPrint('uploadImageFromDevice error: $e');
-      // If platform gallery is unavailable (e.g. headless tests), fallback to sample photo
-      _fallbackSampleUpload(applyImmediately: applyImmediately);
+      isUploadingImage.value = false;
+      _showSnackbar(
+        'common_error'.tr,
+        'editor_image_upload_failed'.tr,
+        backgroundColor: const Color(0xFFEF4444),
+        colorText: Colors.white,
+      );
     }
   }
 
@@ -2057,19 +2104,22 @@ class EditorController extends GetxController {
       {
         'filename': 'cafe-patio.jpg',
         'dimensions': '1600 × 1200',
-        'url': 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1200&q=80',
+        'url':
+            'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=1200&q=80',
         'alt': 'Cozy outdoor cafe patio seating',
       },
       {
         'filename': 'roaster-beans.jpg',
         'dimensions': '1200 × 1200',
-        'url': 'https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1200&q=80',
+        'url':
+            'https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=1200&q=80',
         'alt': 'Fresh roasted artisan coffee beans cooling in tray',
       },
       {
         'filename': 'barista-steam.jpg',
         'dimensions': '1600 × 1066',
-        'url': 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+        'url':
+            'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
         'alt': 'Barista steaming milk for flat white',
       },
     ];
@@ -2096,8 +2146,8 @@ class EditorController extends GetxController {
       }
     } else {
       _showSnackbar(
-        'Image Uploaded',
-        'Added "${pick['filename']}" (${uploadedImages.length}/$maxImageUploadLimit stored).',
+        'editor_image_uploaded'.tr,
+        '${uploadedImages.length}/$maxImageUploadLimit',
         backgroundColor: Colors.white.withValues(alpha: 0.95),
       );
     }
@@ -2109,15 +2159,18 @@ class EditorController extends GetxController {
       selectedUploadImageId.value = uploadedImages.firstOrNull?.id ?? '';
     }
     _showSnackbar(
-      'Image Deleted',
-      'Image removed from your uploads (${uploadedImages.length}/$maxImageUploadLimit remaining).',
+      'editor_image_deleted'.tr,
+      '${uploadedImages.length}/$maxImageUploadLimit',
       backgroundColor: Colors.white.withValues(alpha: 0.95),
     );
   }
 
   void addSelectedImageToPage() {
-    final chosen = uploadedImages.firstWhereOrNull((img) => img.id == selectedUploadImageId.value)
-        ?? uploadedImages.firstOrNull;
+    final chosen =
+        uploadedImages.firstWhereOrNull(
+          (img) => img.id == selectedUploadImageId.value,
+        ) ??
+        uploadedImages.firstOrNull;
     if (chosen == null) return;
 
     if (isReplacingImageMode.value) {
@@ -2148,18 +2201,28 @@ class EditorController extends GetxController {
       'styles': {'background': 'default'},
     };
 
-    final doc = jsonDecode(jsonEncode(document.value ?? {})) as Map<String, dynamic>;
+    final doc =
+        jsonDecode(jsonEncode(document.value ?? {})) as Map<String, dynamic>;
     doc['pages'] ??= [
-      {'id': 'page-home', 'title': 'Home', 'slug': '/', 'sections': <dynamic>[]}
+      {
+        'id': 'page-home',
+        'title': 'Home',
+        'slug': '/',
+        'sections': <dynamic>[],
+      },
     ];
     final pages = doc['pages'] as List;
     if (pages.isNotEmpty) {
-      final sections = (pages[0]['sections'] as List? ?? []).cast<Map<String, dynamic>>();
+      final sections = (pages[0]['sections'] as List? ?? [])
+          .cast<Map<String, dynamic>>();
 
       // Insert directly after currently selected section, or at the end
       int insertIndex = sections.length;
-      if (selectedSectionId.value != null && selectedSectionId.value!.isNotEmpty) {
-        final currentIdx = sections.indexWhere((s) => s['id'] == selectedSectionId.value);
+      if (selectedSectionId.value != null &&
+          selectedSectionId.value!.isNotEmpty) {
+        final currentIdx = sections.indexWhere(
+          (s) => s['id'] == selectedSectionId.value,
+        );
         if (currentIdx != -1) {
           insertIndex = currentIdx + 1;
         }
@@ -2180,7 +2243,9 @@ class EditorController extends GetxController {
     selectedSectionType.value = 'image';
     selectedElementKey.value = 'image';
     selectedElementContext.value = 'Image';
-    selectedImageProps.value = Map<String, dynamic>.from(newSec['props'] as Map);
+    selectedImageProps.value = Map<String, dynamic>.from(
+      newSec['props'] as Map,
+    );
     selectedImageFit.value = 'crop';
     final propsMap = newSec['props'] as Map<String, dynamic>;
     altTextController.text = propsMap['alt']?.toString() ?? '';
@@ -2192,15 +2257,9 @@ class EditorController extends GetxController {
     try {
       webViewController?.runJavaScript(
         "if (window.selectSection) { window.selectSection('$sectionId'); } "
-        "setTimeout(function() { var el = document.getElementById('$sectionId'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 200);"
+        "setTimeout(function() { var el = document.getElementById('$sectionId'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 200);",
       );
     } catch (_) {}
-
-    _showSnackbar(
-      'Image Added',
-      'Added "${chosen.filename}" to your page.',
-      backgroundColor: Colors.white.withValues(alpha: 0.95),
-    );
   }
 
   void updateImageFit(String fit) {
@@ -2216,7 +2275,9 @@ class EditorController extends GetxController {
           if (sec['id'] == selectedSectionId.value) {
             sec['props'] ??= {};
             sec['props']['fit'] = fit;
-            selectedImageProps.value = Map<String, dynamic>.from(sec['props'] as Map);
+            selectedImageProps.value = Map<String, dynamic>.from(
+              sec['props'] as Map,
+            );
             break;
           }
         }
@@ -2239,7 +2300,9 @@ class EditorController extends GetxController {
           if (sec['id'] == selectedSectionId.value) {
             sec['props'] ??= {};
             sec['props']['alt'] = alt;
-            selectedImageProps.value = Map<String, dynamic>.from(sec['props'] as Map);
+            selectedImageProps.value = Map<String, dynamic>.from(
+              sec['props'] as Map,
+            );
             break;
           }
         }
@@ -2253,24 +2316,34 @@ class EditorController extends GetxController {
     isGeneratingAltText.value = true;
     try {
       final currentFilename = selectedImageProps['filename'] ?? 'image';
-      final prompt = 'Generate concise, accessible alt text (under 12 words) for an image named "$currentFilename" on website "${websiteName.value}". Return only the alt text sentence.';
-      
+      final prompt =
+          'Generate concise, accessible alt text (under 12 words) for an image named "$currentFilename" on website "${websiteName.value}". Return only the alt text sentence.';
+
       final res = await ApiClient.aiEdit(
         instruction: prompt,
         document: document.value,
         targetSectionId: selectedSectionId.value,
       );
 
-      final summary = res['summary'] as String? ?? 'Sunlit seating inside the Lumen Coffee café';
-      var cleanAlt = summary.replaceAll('Updated alt text to:', '').replaceAll('AI Edit:', '').trim();
+      var cleanAlt = (res['summary'] as String? ?? '')
+          .replaceAll('Updated alt text to:', '')
+          .replaceAll('AI Edit:', '')
+          .trim();
       if (cleanAlt.startsWith('"') && cleanAlt.endsWith('"')) {
         cleanAlt = cleanAlt.substring(1, cleanAlt.length - 1);
       }
+      if (cleanAlt.isEmpty) {
+        AppSnackbar.error('editor_ai_unavailable'.tr);
+        return;
+      }
       altTextController.text = cleanAlt;
       updateImageAltText(cleanAlt);
-    } catch (_) {
-      altTextController.text = 'Sunlit seating inside the Lumen Coffee café';
-      updateImageAltText(altTextController.text);
+    } catch (e) {
+      if (ApiClient.isSubscriptionLimitError(e)) {
+        SubscriptionView.open();
+        return;
+      }
+      AppSnackbar.error('editor_ai_unavailable'.tr);
     } finally {
       isGeneratingAltText.value = false;
     }
@@ -2286,7 +2359,7 @@ class EditorController extends GetxController {
     selectedSectionId.value = sectionId;
     _populateSectionInputs(sectionId);
     final comp = selectedSectionType.value.capitalizeFirst ?? 'Section';
-    aiPromptPlaceholder.value = 'Ask AI about this ${comp.toLowerCase()}';
+    aiPromptPlaceholder.value = 'editor_ask_ai_section'.tr;
 
     // Switch to Edit tab and open panel so the user sees only this section's editor
     selectedTab.value = 1;
@@ -2313,9 +2386,12 @@ class EditorController extends GetxController {
         final idx = sections.indexWhere((s) => s['id'] == sectionId);
         if (idx != -1) {
           final original = Map<String, dynamic>.from(sections[idx] as Map);
-          final cloned = jsonDecode(jsonEncode(original)) as Map<String, dynamic>;
-          final compName = (cloned['component'] as String? ?? 'section').toLowerCase();
-          final newId = 'sec_${compName}_${DateTime.now().millisecondsSinceEpoch}';
+          final cloned =
+              jsonDecode(jsonEncode(original)) as Map<String, dynamic>;
+          final compName = (cloned['component'] as String? ?? 'section')
+              .toLowerCase();
+          final newId =
+              'sec_${compName}_${DateTime.now().millisecondsSinceEpoch}';
           cloned['id'] = newId;
           sections.insert(idx + 1, cloned);
           for (int i = 0; i < sections.length; i++) {
@@ -2325,7 +2401,6 @@ class EditorController extends GetxController {
           syncDocumentToWebView();
           _saveCurrentDocument();
           selectSection(newId);
-          _showSnackbar('Section Duplicated', 'Cloned section added below.');
           return;
         }
       }
@@ -2345,6 +2420,7 @@ class EditorController extends GetxController {
     final doc = document.value;
     if (sectionId == null || doc == null) return;
 
+    _pushUndoStateForTyping('$sectionId:$key');
     final docCopy = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
     final pages = docCopy['pages'] as List?;
     if (pages != null && pages.isNotEmpty) {
@@ -2426,7 +2502,7 @@ class EditorController extends GetxController {
     final doc = document.value;
     if (sectionId == null || doc == null) return;
 
-    _pushUndoState();
+    _pushUndoStateForTyping('$sectionId:$key');
     final docCopy = jsonDecode(jsonEncode(doc)) as Map<String, dynamic>;
     final pages = docCopy['pages'] as List?;
     if (pages != null && pages.isNotEmpty) {
@@ -2465,7 +2541,8 @@ class EditorController extends GetxController {
       'quote': 'Exceptional experience from start to finish. Highly recommend!',
       'author': 'Jane Doe',
       'role': 'Product Director',
-      'avatar': 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+      'avatar':
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
       'rating': 5,
     });
     _saveSectionItems('items', testimonialItems.toList());
@@ -2485,10 +2562,7 @@ class EditorController extends GetxController {
   }
 
   void addStat() {
-    statItems.add({
-      'value': '99.9%',
-      'label': 'Satisfaction Rate',
-    });
+    statItems.add({'value': '99.9%', 'label': 'Satisfaction Rate'});
     _saveSectionItems('metrics', statItems.toList());
     _saveSectionItems('items', statItems.toList());
   }
@@ -2510,7 +2584,8 @@ class EditorController extends GetxController {
     featureItems.add({
       'icon': 'Sparkles',
       'title': 'New Capability',
-      'description': 'Designed for speed, clarity and delightful user experience.',
+      'description':
+          'Designed for speed, clarity and delightful user experience.',
     });
     _saveSectionItems('items', featureItems.toList());
   }
@@ -2669,7 +2744,6 @@ class EditorController extends GetxController {
         await ApiClient.updateWebsiteMetadata(websiteId, name: trimmed);
       } catch (_) {}
     }
-    AppSnackbar.success('Website title updated!', title: 'Title');
   }
 
   void updateNavLogo({String? text, String? src}) {
@@ -2708,7 +2782,8 @@ class EditorController extends GetxController {
 
   Future<void> pickAndSetLogo() async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      const sampleLogo = 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=200&q=80';
+      const sampleLogo =
+          'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=200&q=80';
       navLogoSrcController.text = sampleLogo;
       updateNavLogo(src: sampleLogo);
       return;
@@ -2725,12 +2800,13 @@ class EditorController extends GetxController {
       if (pickedFile == null) return;
       final bytes = await pickedFile.readAsBytes();
       final ext = pickedFile.name.split('.').last.toLowerCase();
-      final mime = ext == 'png' ? 'image/png' : (ext == 'svg' ? 'image/svg+xml' : 'image/jpeg');
+      final mime = ext == 'png'
+          ? 'image/png'
+          : (ext == 'svg' ? 'image/svg+xml' : 'image/jpeg');
       final base64Data = base64Encode(bytes);
       final dataUrl = 'data:$mime;base64,$base64Data';
       navLogoSrcController.text = dataUrl;
       updateNavLogo(src: dataUrl);
-      AppSnackbar.success('Custom logo updated!', title: 'Logo');
     } catch (e) {
       debugPrint('pickAndSetLogo error: $e');
     }
@@ -2738,7 +2814,8 @@ class EditorController extends GetxController {
 
   Future<void> pickAndSetFavicon() async {
     if (Platform.environment.containsKey('FLUTTER_TEST')) {
-      const sampleFavicon = 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=64&q=80';
+      const sampleFavicon =
+          'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=64&q=80';
       updateFavicon(sampleFavicon);
       return;
     }
@@ -2754,11 +2831,12 @@ class EditorController extends GetxController {
       if (pickedFile == null) return;
       final bytes = await pickedFile.readAsBytes();
       final ext = pickedFile.name.split('.').last.toLowerCase();
-      final mime = ext == 'png' ? 'image/png' : (ext == 'ico' ? 'image/x-icon' : 'image/jpeg');
+      final mime = ext == 'png'
+          ? 'image/png'
+          : (ext == 'ico' ? 'image/x-icon' : 'image/jpeg');
       final base64Data = base64Encode(bytes);
       final dataUrl = 'data:$mime;base64,$base64Data';
       updateFavicon(dataUrl);
-      AppSnackbar.success('Custom favicon updated!', title: 'Favicon');
     } catch (e) {
       debugPrint('pickAndSetFavicon error: $e');
     }
@@ -2826,7 +2904,8 @@ class EditorController extends GetxController {
     productItems.add({
       'name': 'Premium Plan',
       'price': '\$29.00',
-      'description': 'Full access to all premium features, unlimited sites and priority support.',
+      'description':
+          'Full access to all premium features, unlimited sites and priority support.',
       'buttonText': 'Get Started',
       'buttonLink': '#checkout',
     });
@@ -2849,7 +2928,8 @@ class EditorController extends GetxController {
   void addFaq() {
     faqItems.add({
       'question': 'How does it work?',
-      'answer': 'Simply select a template, customize your content, and publish instantly.',
+      'answer':
+          'Simply select a template, customize your content, and publish instantly.',
     });
     _saveSectionItems('items', faqItems.toList());
   }
@@ -2870,7 +2950,8 @@ class EditorController extends GetxController {
 
   void addGalleryImage() {
     galleryImages.add({
-      'url': 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=80',
+      'url':
+          'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=800&q=80',
       'alt': 'Gallery photo',
       'caption': 'Creative showcase',
     });
@@ -2920,7 +3001,20 @@ class EditorController extends GetxController {
 
     document.value = docCopy;
     syncDocumentToWebView();
+    _scrollCanvasToSection(sectionId);
     _saveCurrentDocument();
+  }
+
+  /// Keeps a section in view on the canvas after it moved. The renderer
+  /// re-renders the new order first, hence the short delay.
+  void _scrollCanvasToSection(String sectionId) {
+    if (webViewController == null) return;
+    try {
+      final safeId = jsonEncode(sectionId);
+      webViewController!.runJavaScript(
+        "setTimeout(function () { if (window.selectSection) { window.selectSection($safeId); } }, 150);",
+      );
+    } catch (_) {}
   }
 
   void toggleSectionVisibility(String sectionId) {
@@ -2968,17 +3062,17 @@ class EditorController extends GetxController {
       selectedSectionId.value = null;
       selectedSectionType.value = '';
       selectedImageProps.clear();
-      selectedTab.value = 0;
-      aiPromptPlaceholder.value = 'Ask AI to change your site';
+      // Back to the section list, where the change is visible. Only an
+      // empty page goes to the add-section gallery.
+      final remaining = (pages != null && pages.isNotEmpty)
+          ? (pages[0]['sections'] as List?)?.length ?? 0
+          : 0;
+      selectedTab.value = remaining == 0 ? 0 : 2;
+      aiPromptPlaceholder.value = 'editor_ask_ai_site'.tr;
     }
 
     syncDocumentToWebView();
     _saveCurrentDocument();
-
-    _showSnackbar(
-      'Removed',
-      'Section removed from page',
-    );
   }
 
   void reorderSections(int oldIndex, int newIndex) {
@@ -3096,6 +3190,51 @@ class EditorController extends GetxController {
     });
   }
 
+  /// Copies the public link. Before the first publish that link doesn't work
+  /// yet, so say so and offer to publish instead of handing out a dead URL.
+  void copyLiveLink() {
+    if (!isPublished.value && websiteId.isNotEmpty) {
+      AppSnackbar.info('editor_publish_to_get_link'.tr);
+      return;
+    }
+    final url = liveSiteUrl;
+    Clipboard.setData(ClipboardData(text: url));
+    AppSnackbar.copied(message: '${'editor_site_link_copied'.tr}: $url');
+  }
+
+  /// Saves a pending debounced edit now, so the last change isn't lost when
+  /// the user leaves the editor within the debounce window.
+  Future<void> flushPendingSave() async {
+    final timer = _saveDebounceTimer;
+    if (timer == null || !timer.isActive) return;
+    timer.cancel();
+    await _saveCurrentDocument();
+  }
+
+  /// Leaves the editor for the dashboard. If the site has never been
+  /// published, first asks whether to publish, so the user isn't left with a
+  /// draft nobody can see.
+  Future<void> requestExit() async {
+    if (!isPublished.value && websiteId.isNotEmpty && !isPublishing.value) {
+      final choice = await Get.bottomSheet<String>(
+        const EditorExitPrompt(),
+        isScrollControlled: true,
+      );
+      if (choice == 'publish') {
+        await publishWebsite();
+        return;
+      }
+      if (choice != 'leave') return;
+    }
+    await exitEditor();
+  }
+
+  Future<void> exitEditor() async {
+    await flushPendingSave();
+    setPortrait();
+    Get.offAllNamed(AppRoutes.dashboard);
+  }
+
   Future<void> _saveCurrentDocument() async {
     final doc = document.value;
     if (doc == null || websiteId.isEmpty) return;
@@ -3106,7 +3245,8 @@ class EditorController extends GetxController {
       final website = res['website'] as Map<String, dynamic>?;
       final currentRev = website?['current_revision'] as Map<String, dynamic>?;
 
-      revisionNumber.value = currentRev?['revision_number'] ?? (revisionNumber.value + 1);
+      revisionNumber.value =
+          currentRev?['revision_number'] ?? (revisionNumber.value + 1);
 
       if (Get.isRegistered<DashboardController>()) {
         Get.find<DashboardController>().loadData();
@@ -3121,7 +3261,9 @@ class EditorController extends GetxController {
     isPublishing.value = true;
     try {
       final res = await ApiClient.publishWebsite(websiteId);
-      final liveUrl = res['live_url'] as String? ?? 'https://preview.aibuilder.local';
+      final liveUrl = res['live_url'] as String? ?? liveSiteUrl;
+      isPublished.value = true;
+      showWelcomeCard.value = false;
 
       if (Get.isRegistered<DashboardController>()) {
         Get.find<DashboardController>().loadData();
@@ -3129,7 +3271,9 @@ class EditorController extends GetxController {
 
       try {
         final doc = document.value;
-        final siteName = doc != null ? (doc['site']?['name']?.toString() ?? 'Your website') : 'Your website';
+        final siteName = doc != null
+            ? (doc['site']?['name']?.toString() ?? 'Your website')
+            : 'Your website';
         NotificationService.instance.showSiteLiveNotification(
           siteName: siteName,
           url: liveUrl,
@@ -3141,14 +3285,22 @@ class EditorController extends GetxController {
       Get.dialog(
         AlertDialog(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Row(
             children: [
               const Icon(LucideIcons.circleCheck, color: Color(0xFF10B981)),
               const SizedBox(width: 10),
               Text(
                 'editor_published_title'.tr,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                // The card is always white; without a colour the dark
+                // theme's white title text disappeared on it.
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ],
           ),
@@ -3163,7 +3315,10 @@ class EditorController extends GetxController {
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(8),
@@ -3182,23 +3337,18 @@ class EditorController extends GetxController {
                     ),
                     const SizedBox(width: 6),
                     IconButton(
-                      icon: const Icon(LucideIcons.copy, size: 16, color: Color(0xFF475569)),
+                      icon: const Icon(
+                        LucideIcons.copy,
+                        size: 16,
+                        color: Color(0xFF475569),
+                      ),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: liveUrl));
-                        Get.snackbar(
-                          'Copied!',
-                          'Website link copied to clipboard',
-                          snackPosition: SnackPosition.BOTTOM,
-                          duration: const Duration(seconds: 2),
-                          backgroundColor: const Color(0xFF0F172A),
-                          colorText: Colors.white,
-                          margin: const EdgeInsets.all(16),
-                          borderRadius: 12,
-                        );
+                        AppSnackbar.success('editor_site_link_copied'.tr);
                       },
-                      tooltip: 'Copy link',
+                      tooltip: 'editor_copy_link'.tr,
                     ),
                   ],
                 ),
@@ -3211,8 +3361,13 @@ class EditorController extends GetxController {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 10,
+                ),
               ),
               child: Text('common_done'.tr),
             ),
@@ -3256,10 +3411,12 @@ class EditorController extends GetxController {
   @override
   void onClose() {
     // Restore portrait lock when leaving editor screen
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-    ]);
-    _saveDebounceTimer?.cancel();
+    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+    // Leaving through any route (e.g. system back) must not drop the last edit.
+    if (_saveDebounceTimer?.isActive ?? false) {
+      _saveDebounceTimer!.cancel();
+      _saveCurrentDocument();
+    }
     aiPromptController.dispose();
     aiCustomPromptController.dispose();
     textController.dispose();

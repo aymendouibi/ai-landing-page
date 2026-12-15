@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { Pencil, ChevronUp, ChevronDown, Copy, Trash2, CornerUpLeft } from 'lucide-react';
 import { WebsiteDocument, BridgeMessage, SectionConfig } from '../types/schema';
 import { generateCssVariables, generateGoogleFontsUrl, getGoogleFontsForDocument } from './theme';
+import { getSiteStyle, SiteStyleContext } from './siteStyle';
 import { Navbar } from '../components/Navbar';
 import { SectionWrapper } from '../components/SectionWrapper';
 import { renderComponent } from '../components/ComponentRegistry';
@@ -506,11 +507,17 @@ export const WebsiteRenderer: React.FC<WebsiteRendererProps> = ({
   // Dynamic CSS variables from theme
   const cssVariables = generateCssVariables(doc.site.theme) as React.CSSProperties;
   const fontsUrl = generateGoogleFontsUrl(getGoogleFontsForDocument(doc));
+  const siteStyle = getSiteStyle(doc.site.theme);
 
   return (
+    <SiteStyleContext.Provider value={siteStyle}>
     <div
       ref={rootRef}
       className="website-root"
+      lang={(doc.site?.settings as any)?.language || undefined}
+      dir={(doc.site?.settings as any)?.direction === 'rtl' ? 'rtl' : undefined}
+      data-cards={siteStyle.cards}
+      data-align={siteStyle.align}
       onClick={handleElementClick}
       style={{
         ...cssVariables,
@@ -764,5 +771,6 @@ export const WebsiteRenderer: React.FC<WebsiteRendererProps> = ({
         )}
       </main>
     </div>
+    </SiteStyleContext.Provider>
   );
 };

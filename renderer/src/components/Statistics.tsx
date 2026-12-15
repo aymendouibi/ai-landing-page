@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import { getSectionStyleProps } from '../styles/sectionStyles';
 
 interface StatItem {
@@ -7,16 +8,36 @@ interface StatItem {
 }
 
 interface StatisticsProps {
+  variant?: string;
   props: {
     items: StatItem[];
   };
   styles?: Record<string, any>;
 }
 
-export const Statistics: React.FC<StatisticsProps> = ({ props, styles = {} }) => {
+export const Statistics: React.FC<StatisticsProps> = ({ variant, props, styles = {} }) => {
   const { bgClass, textAlign: rawAlign, paddingY } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const items = props.items || [];
+
+  if (variant === 'divided') {
+    // Big numbers in the heading font, separated by thin rules.
+    return (
+      <div className={`section ${bgClass}`} style={{ padding: `${paddingY} 0` }}>
+        <div className="container">
+          <div className="stats-divided" style={{ textAlign }}>
+            {items.map((stat, idx) => (
+              <div key={idx} className="stats-divided-item">
+                <div className="stats-divided-value">{stat.value}</div>
+                <div className="text-body">{stat.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`section ${bgClass}`} style={{ padding: `${paddingY} 0` }}>
@@ -32,10 +53,10 @@ export const Statistics: React.FC<StatisticsProps> = ({ props, styles = {} }) =>
           {items.map((stat, idx) => (
             <div key={idx}>
               <div
+                className="stat-value"
                 style={{
                   fontSize: '3rem',
                   fontWeight: 800,
-                  color: 'var(--color-primary)',
                   letterSpacing: '-0.03em',
                   lineHeight: 1.1,
                   marginBottom: '0.5rem',

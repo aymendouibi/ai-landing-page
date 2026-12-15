@@ -26,6 +26,9 @@ Route::get('/', function () {
         if (file_exists($editorHtml)) {
             return response()->file($editorHtml, [
                 'Content-Type' => 'text/html; charset=UTF-8',
+                // The page names hashed asset files that change on every
+                // renderer build; a cached copy would load deleted files.
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
             ]);
         }
     }
@@ -38,6 +41,7 @@ Route::get('/canvas', function () {
     if (file_exists($editorHtml)) {
         return response()->file($editorHtml, [
             'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
     abort(404, 'Editor canvas not found');
@@ -114,6 +118,13 @@ Route::post('/delete-account', function (\Illuminate\Http\Request $request) {
 
     return redirect('/delete-account')->with('success_message', 'Your account deletion request has been received. Our data protection team will verify and permanently purge your account, websites, uploaded media assets, and AI history within 48 hours. A confirmation notice will be sent to ' . $validated['email'] . '.');
 })->middleware('throttle:10,1')->name('delete-account.submit');
+
+// Password reset (link sent by POST /api/v1/auth/forgot-password)
+Route::get('/reset-password/{token}', [\App\Http\Controllers\Auth\PasswordResetController::class, 'showResetForm'])
+    ->name('password.reset');
+Route::post('/reset-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'reset'])
+    ->middleware('throttle:10,1')
+    ->name('password.update');
 
 Route::get('/account-deletion', function () {
     return redirect('/delete-account', 301);

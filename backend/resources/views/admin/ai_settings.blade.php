@@ -118,14 +118,17 @@
                 <span>Définir un Modèle Personnalisé (Identifiant OpenRouter)</span>
             </h3>
             <p class="text-xs text-slate-400 mt-1">
-                Vous pouvez saisir n'importe quel identifiant de modèle disponible sur <a href="https://openrouter.ai/models" target="_blank" class="text-indigo-400 hover:underline">openrouter.ai/models</a> (ex: <code class="text-indigo-300">anthropic/claude-3.7-sonnet</code>, <code class="text-indigo-300">google/gemini-2.0-flash-exp</code>, etc.).
+                Vous pouvez saisir un identifiant de modèle gratuit disponible sur <a href="https://openrouter.ai/models" target="_blank" class="text-indigo-400 hover:underline">openrouter.ai/models</a> . Seuls les modèles gratuits sont acceptés ; sans choix valide, le meilleur modèle gratuit du moment est utilisé automatiquement.
             </p>
 
             <form action="{{ route('admin.ai_settings.update') }}" method="POST" class="mt-5 space-y-4">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Identifiant du Modèle OpenRouter</label>
-                    <input type="text" name="model" value="{{ $currentGlobalModel }}" required placeholder="ex: google/gemini-2.5-flash" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-xs text-white font-mono placeholder-slate-600 focus:outline-none transition">
+                    <input type="text" name="model" value="{{ $currentGlobalModel }}" required placeholder="ex: google/gemma-4-31b-it:free" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-xs text-white font-mono placeholder-slate-600 focus:outline-none transition">
+                    @error('model')
+                        <p class="mt-1.5 text-xs text-rose-400">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div>

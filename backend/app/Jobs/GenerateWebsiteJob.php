@@ -9,7 +9,7 @@ use App\Models\AiJob;
 use App\Models\Project;
 use App\Models\Website;
 use App\Models\WebsiteRevision;
-use App\Services\AI\AiWebsiteGenerator;
+use App\Services\AI\TemplateFirstGenerator;
 use Exception;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -29,10 +29,12 @@ class GenerateWebsiteJob implements ShouldQueue
         public string $aiJobId,
         public string $prompt,
         public string $projectId,
-        public ?string $industry = null
+        public ?string $industry = null,
+        public ?string $style = null,
+        public ?string $language = null
     ) {}
 
-    public function handle(AiWebsiteGenerator $generator): void
+    public function handle(TemplateFirstGenerator $generator): void
     {
         $aiJob = AiJob::find($this->aiJobId);
         if (!$aiJob) return;
@@ -42,7 +44,9 @@ class GenerateWebsiteJob implements ShouldQueue
         try {
             $result = $generator->generate(
                 userPrompt: $this->prompt,
-                preferredIndustry: $this->industry,
+                style: $this->style,
+                language: $this->language,
+                includePremium: $this->userHasPremiumTemplates($aiJob->user_id),
                 progressCallback: function (int $percent, string $msg) use ($aiJob) {
                     $aiJob->update(['progress' => $percent]);
                 }
@@ -111,5 +115,18 @@ class GenerateWebsiteJob implements ShouldQueue
             $aiJob->markFailed($e->getMessage());
         }
     }
-}
 
+    /**
+     * Free users only get free templates, the same rule as choosing a template by hand.
+     */
+    protected function userHasPremiumTemplates(?string $userId): bool
+    {
+        $user = $userId ? \App\Models\User::find($userId) : null;
+        if (!$user) {
+            return false;
+        }
+        $limits = app(\App\Services\Billing\SubscriptionEntitlementService::class)->getLimits($user);
+
+        return (bool) ($limits['all_templates'] ?? $limits['premium_templates'] ?? false);
+    }
+}

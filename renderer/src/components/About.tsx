@@ -16,7 +16,7 @@ interface AboutProps {
   styles?: Record<string, any>;
 }
 
-export const About: React.FC<AboutProps> = ({ props, styles = {} }) => {
+export const About: React.FC<AboutProps> = ({ variant, props, styles = {} }) => {
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
   const textAlign = rawAlign !== 'inherit' ? rawAlign : 'left';
 
@@ -32,7 +32,7 @@ export const About: React.FC<AboutProps> = ({ props, styles = {} }) => {
           }}
         >
           {props.image && (
-            <div>
+            <div style={variant === 'image_right' ? { order: 1 } : undefined}>
               <img
                 src={typeof props.image === 'string' ? props.image : (props.image.src || (props.image as any).url || '')}
                 alt={typeof props.image === 'string' ? props.headline : (props.image.alt || props.headline)}

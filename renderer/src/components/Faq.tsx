@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { getSectionStyleProps, getHeadlineStyle } from '../styles/sectionStyles';
 
@@ -21,7 +22,8 @@ export const Faq: React.FC<FaqProps> = ({ props, styles = {} }) => {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const items = props.items || [];
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const headerMargin =
     textAlign === 'left'
       ? '0 auto 3.5rem 0'

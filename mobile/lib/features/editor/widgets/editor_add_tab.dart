@@ -473,8 +473,8 @@ class AddImageView extends StatelessWidget {
                 Obx(
                   () => Text(
                     controller.isReplacingImageMode.value
-                        ? 'Replace image'
-                        : 'Add image',
+                        ? 'editor_replace_image'.tr
+                        : 'editor_add_image'.tr,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -499,9 +499,12 @@ class AddImageView extends StatelessWidget {
               children: [
                 // "Upload from device" Card
                 GestureDetector(
-                  onTap: () => controller.uploadImageFromDevice(
-                    applyImmediately: controller.isReplacingImageMode.value,
-                  ),
+                  onTap: () {
+                    if (controller.isUploadingImage.value) return;
+                    controller.uploadImageFromDevice(
+                      applyImmediately: controller.isReplacingImageMode.value,
+                    );
+                  },
                   behavior: HitTestBehavior.opaque,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -567,10 +570,20 @@ class AddImageView extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Icon(
-                          LucideIcons.chevronRight,
-                          size: 18,
-                          color: AppColors.inkMutedOf(context),
+                        Obx(
+                          () => controller.isUploadingImage.value
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 18,
+                                  color: AppColors.inkMutedOf(context),
+                                ),
                         ),
                       ],
                     ),
@@ -763,84 +776,91 @@ class AddImageView extends StatelessWidget {
           ),
         ),
 
-        // Sticky Bottom Bar: "✓ 1 selected · <filename>" + "[ Add to page ]" Button
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceOf(context),
-            border: Border(
-              top: BorderSide(
-                color: AppColors.borderSubtleOf(context),
-                width: 1,
+        // Sticky bottom bar with the chosen image's name and the confirm
+        // button. Hidden until there is an uploaded image to choose:
+        // "1 selected" with nothing to select was confusing.
+        Obx(() {
+          final chosen = controller.uploadedImages.firstWhereOrNull(
+            (i) => i.id == controller.selectedUploadImageId.value,
+          );
+          if (chosen == null) return const SizedBox.shrink();
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceOf(context),
+              border: Border(
+                top: BorderSide(
+                  color: AppColors.borderSubtleOf(context),
+                  width: 1,
+                ),
               ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Obx(() {
-                final chosen = controller.uploadedImages.firstWhereOrNull(
-                  (i) => i.id == controller.selectedUploadImageId.value,
-                );
-                final name = chosen?.filename ?? 'selected';
-                return Row(
-                  children: [
-                    Icon(
-                      LucideIcons.check,
-                      size: 14,
-                      color: AppColors.inkOf(context),
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        '1 selected · $name',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Builder(
+                  builder: (context) {
+                    final name = chosen.filename;
+                    return Row(
+                      children: [
+                        Icon(
+                          LucideIcons.check,
+                          size: 14,
                           color: AppColors.inkOf(context),
                         ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.inkOf(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: ElevatedButton(
+                    onPressed: () => controller.addSelectedImageToPage(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isDark
+                          ? Colors.white
+                          : const Color(0xFF0F172A),
+                      foregroundColor: isDark
+                          ? const Color(0xFF0F172A)
+                          : Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                  ],
-                );
-              }),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: () => controller.addSelectedImageToPage(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark
-                        ? Colors.white
-                        : const Color(0xFF0F172A),
-                    foregroundColor: isDark
-                        ? const Color(0xFF0F172A)
-                        : Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Obx(
-                    () => Text(
-                      controller.isReplacingImageMode.value
-                          ? 'Replace image'
-                          : 'Add to page',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                    child: Obx(
+                      () => Text(
+                        controller.isReplacingImageMode.value
+                            ? 'editor_replace_image'.tr
+                            : 'add_to_page'.tr,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        }),
       ],
     );
   }

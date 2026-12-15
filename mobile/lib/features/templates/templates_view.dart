@@ -15,6 +15,7 @@ import 'widgets/templates_section_header.dart';
 import 'widgets/templates_shimmer_list.dart';
 
 export 'widgets/template_card.dart';
+export 'widgets/template_grid_card.dart';
 export 'widgets/templates_category_tabs.dart';
 export 'widgets/templates_empty_state.dart';
 export 'widgets/templates_footer_quote.dart';
@@ -155,11 +156,38 @@ class TemplatesView extends StatelessWidget {
                 }),
 
                 // Footer Quote & Bottom Spacing for Floating Dock
-                SliverToBoxAdapter(
-                  child: TemplatesFooterQuote(isDark: isDark),
-                ),
+                SliverToBoxAdapter(child: TemplatesFooterQuote(isDark: isDark)),
               ],
             ),
+          ),
+        ),
+
+        // Creating a site takes a few requests; without this the screen
+        // looked frozen and a second tap made a second site.
+        Positioned.fill(
+          child: Obx(
+            () => controller.isCreating.value
+                ? ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: Colors.white),
+                          const SizedBox(height: 16),
+                          Text(
+                            'templates_creating'.tr,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       ],

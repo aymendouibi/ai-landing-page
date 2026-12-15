@@ -202,7 +202,9 @@ class NotificationTest extends TestCase
         $site = $this->createWebsite($user, 'Boulangerie Lyon', WebsiteStatus::Draft);
         Website::where('id', $site->id)->update(['updated_at' => now()->subHours(2)]);
 
-        $response = $this->postJson('/api/v1/cron/remind-drafts?secret=landingcraft-free-cron');
+        config(['app.cron_secret' => 'test-cron-secret']);
+
+        $response = $this->postJson('/api/v1/cron/remind-drafts', [], ['X-Cron-Secret' => 'test-cron-secret']);
         $response->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('sent_count', 1);
@@ -216,8 +218,18 @@ class NotificationTest extends TestCase
 
     public function test_free_cron_webhook_rejects_unauthorized_request(): void
     {
-        $response = $this->postJson('/api/v1/cron/remind-drafts?secret=wrong-secret');
-        $response->assertStatus(401);
+        config(['app.cron_secret' => 'test-cron-secret']);
+
+        $this->postJson('/api/v1/cron/remind-drafts', [], ['X-Cron-Secret' => 'wrong-secret'])->assertStatus(401);
+        $this->postJson('/api/v1/cron/remind-drafts?secret=test-cron-secret')->assertStatus(401);
+    }
+
+    public function test_free_cron_webhook_is_disabled_when_secret_not_configured(): void
+    {
+        config(['app.cron_secret' => null]);
+
+        $this->postJson('/api/v1/cron/remind-drafts', [], ['X-Cron-Secret' => ''])->assertStatus(401);
+        $this->postJson('/api/v1/cron/remind-drafts', [], ['X-Cron-Secret' => 'landingcraft-free-cron'])->assertStatus(401);
     }
 
     public function test_admin_can_run_artisan_command_from_web_console(): void

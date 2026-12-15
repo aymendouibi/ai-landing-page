@@ -110,17 +110,34 @@ class AuthController extends GetxController {
     }
   }
 
-  void forgotPassword() {
-    Get.snackbar(
-      'Forgot Password',
-      'Password reset instructions will be sent to ${emailController.text.trim().isNotEmpty ? emailController.text.trim() : 'your email'}.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: const Color(0xFF1E2235),
-      colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 14,
-      duration: const Duration(seconds: 4),
-    );
+  final isSendingReset = false.obs;
+
+  Future<void> forgotPassword() async {
+    if (isSendingReset.value) return;
+    final email = emailController.text.trim();
+    if (!GetUtils.isEmail(email)) {
+      errorMessage.value = 'auth_forgot_enter_email'.tr;
+      return;
+    }
+    errorMessage.value = null;
+    isSendingReset.value = true;
+    try {
+      await ApiClient.forgotPassword(email);
+      Get.snackbar(
+        'auth_forgot_title'.tr,
+        'auth_forgot_sent'.trParams({'email': email}),
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: const Color(0xFF1E2235),
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(16),
+        borderRadius: 14,
+        duration: const Duration(seconds: 5),
+      );
+    } catch (e) {
+      errorMessage.value = e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      isSendingReset.value = false;
+    }
   }
 
   Future<void> signInWithGoogle() async {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiModelConfig;
+use App\Services\AI\FreeModelCatalog;
 use App\Services\AI\ModelSelector;
 use App\Services\AI\OpenRouterClient;
 use Exception;
@@ -15,57 +16,10 @@ use Illuminate\View\View;
 
 class AdminAiSettingsController extends Controller
 {
-    /**
-     * Curated popular OpenRouter models for quick selection.
-     */
-    public const POPULAR_MODELS = [
-        [
-            'id' => 'google/gemini-2.5-flash',
-            'name' => 'Gemini 2.5 Flash',
-            'provider' => 'Google',
-            'badge' => 'Recommended · High Speed',
-            'description' => 'Sub-second structured JSON latency, ideal for real-time mobile page generation.',
-        ],
-        [
-            'id' => 'anthropic/claude-3.5-sonnet',
-            'name' => 'Claude 3.5 Sonnet',
-            'provider' => 'Anthropic',
-            'badge' => 'Highest Quality Copy',
-            'description' => 'Exceptional copywriting, layout reasoning, and design consistency.',
-        ],
-        [
-            'id' => 'openai/gpt-4o',
-            'name' => 'GPT-4o',
-            'provider' => 'OpenAI',
-            'badge' => 'High Intelligence',
-            'description' => 'Flagship multimodal model with strong structured JSON schema adherence.',
-        ],
-        [
-            'id' => 'meta-llama/llama-3.3-70b-instruct',
-            'name' => 'Llama 3.3 70B',
-            'provider' => 'Meta',
-            'badge' => 'Open Weights Powerhouse',
-            'description' => 'Fast, cost-effective, high-tier instruction following.',
-        ],
-        [
-            'id' => 'deepseek/deepseek-chat',
-            'name' => 'DeepSeek V3',
-            'provider' => 'DeepSeek',
-            'badge' => 'Economical & Fast',
-            'description' => 'High performance benchmark scores with extremely low token cost.',
-        ],
-        [
-            'id' => 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
-            'name' => 'Nemotron 3 Nano Reasoning',
-            'provider' => 'NVIDIA',
-            'badge' => 'Free Tier Default',
-            'description' => 'Zero-cost inference model provided via OpenRouter free tier.',
-        ],
-    ];
-
     public function __construct(
         protected ModelSelector $modelSelector,
-        protected OpenRouterClient $openRouterClient
+        protected OpenRouterClient $openRouterClient,
+        protected FreeModelCatalog $catalog
     ) {}
 
     /**
@@ -76,17 +30,34 @@ class AdminAiSettingsController extends Controller
         $currentGlobalModel = $this->modelSelector->getModelForTask('document_generation');
         $resolvedModels = $this->modelSelector->getAllResolvedModels();
 
-        $activeGlobalConfig = AiModelConfig::where('task', 'global')->where('is_active', true)->first();
         $apiKeyConfigured = !empty(config('services.openrouter.api_key'));
 
         return view('admin.ai_settings', [
-            'currentGlobalModel' => $activeGlobalConfig?->model ?? $currentGlobalModel,
+            'currentGlobalModel' => $currentGlobalModel,
             'resolvedModels' => $resolvedModels,
-            'popularModels' => self::POPULAR_MODELS,
+            'popularModels' => $this->popularModels(),
             'apiKeyConfigured' => $apiKeyConfigured,
             'apiBaseUrl' => config('services.openrouter.base_url', 'https://openrouter.ai/api/v1'),
             'envFallback' => config('services.openrouter.edit_model'),
         ]);
+    }
+
+    /**
+     * The free models available right now, best first.
+     */
+    protected function popularModels(): array
+    {
+        return collect($this->catalog->ranked())
+            ->take(6)
+            ->values()
+            ->map(fn (array $model, int $i) => [
+                'id' => $model['id'],
+                'name' => $model['name'],
+                'provider' => ucfirst(strtok($model['id'], '/')),
+                'badge' => $i === 0 ? 'Auto · Best free' : 'Free',
+                'description' => 'Free model currently available on OpenRouter.',
+            ])
+            ->all();
     }
 
     /**
@@ -101,6 +72,10 @@ class AdminAiSettingsController extends Controller
 
         $task = $validated['task'] ?? 'global';
         $modelName = trim($validated['model']);
+
+        if (!$this->catalog->isFree($modelName)) {
+            return back()->withErrors(['model' => "'{$modelName}' is not a free OpenRouter model."]);
+        }
 
         // Update or create the active config for this task
         AiModelConfig::updateOrCreate(

@@ -103,3 +103,20 @@ describe('Website Renderer Engine', () => {
   });
 });
 
+
+describe('normalizeLineBreaks', () => {
+  it('turns <br> tags in nested props into newlines', async () => {
+    const { normalizeLineBreaks } = await import('../components/ComponentRegistry');
+    const props = {
+      headline: 'Wood-fired craft.<br>Seasonal reverence.',
+      items: [{ title: 'A<br/>B', count: 3 }, 'C<BR />D'],
+      image: { src: 'x.png' },
+    };
+    expect(normalizeLineBreaks(props)).toEqual({
+      headline: 'Wood-fired craft.\nSeasonal reverence.',
+      items: [{ title: 'A\nB', count: 3 }, 'C\nD'],
+      image: { src: 'x.png' },
+    });
+    expect(props.headline).toContain('<br>');
+  });
+});

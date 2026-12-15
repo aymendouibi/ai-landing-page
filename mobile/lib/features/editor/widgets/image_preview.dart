@@ -62,4 +62,3 @@ class ImagePreview extends StatelessWidget {
     );
   }
 }
-

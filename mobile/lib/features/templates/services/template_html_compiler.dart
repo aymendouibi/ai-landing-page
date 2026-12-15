@@ -559,11 +559,11 @@ class TemplateHtmlCompiler {
 
     switch (comp) {
       case 'hero':
-        final badge = props['badge'] as String? ?? '';
-        final headline = props['headline'] as String? ?? 'Welcome';
-        final subheadline = props['subheadline'] as String? ?? '';
-        final ctaText = props['ctaText'] as String? ?? 'Get Started';
-        final secondaryCtaText = props['secondaryCtaText'] as String? ?? '';
+        final badge = _str(props['badge']) ?? '';
+        final headline = _str(props['headline']) ?? 'Welcome';
+        final subheadline = _str(props['subheadline']) ?? '';
+        final ctaText = _str(props['ctaText']) ?? 'Get Started';
+        final secondaryCtaText = _str(props['secondaryCtaText']) ?? '';
         final imageObj = props['image'];
         final imgSrc = imageObj is Map ? imageObj['src'] : props['imageSrc'];
 
@@ -585,8 +585,8 @@ class TemplateHtmlCompiler {
       case 'product_grid':
       case 'pricing':
       case 'pricing_grid':
-        final title = props['title'] as String? ?? props['headline'] as String? ?? 'Products';
-        final subtitle = props['subtitle'] as String? ?? props['subheadline'] as String? ?? '';
+        final title = _str(props['title']) ?? _str(props['headline']) ?? 'Products';
+        final subtitle = _str(props['subtitle']) ?? _str(props['subheadline']) ?? '';
         final rawItems = (props['items'] ?? props['products'] ?? props['plans']) as List? ?? [];
         final items = rawItems.map((e) {
           if (e is Map) {
@@ -606,7 +606,7 @@ class TemplateHtmlCompiler {
           final pName = it['name'] ?? it['title'] ?? 'Product';
           final pPrice = it['price'] ?? it['cost'] ?? '';
           final pDesc = it['description'] ?? it['desc'] ?? '';
-          final pImg = it['image'] ?? it['image_url'] ?? it['img'] ?? it['src'] ?? '';
+          final pImg = _str(it['image']) ?? it['image_url'] ?? it['img'] ?? it['src'] ?? '';
           return '''<div class="product-card">
         ${pImg.toString().isNotEmpty ? '<img src="${_escape(pImg.toString())}" class="product-thumb" alt="${_escape(pName.toString())}">' : ''}
         <div class="product-info">
@@ -622,10 +622,10 @@ class TemplateHtmlCompiler {
 
       case 'about':
       case 'story':
-        final title = props['title'] as String? ?? 'Our Story';
-        final subtitle = props['subtitle'] as String? ?? '';
-        final body = props['body'] as String? ?? '';
-        final image = props['image'] as String? ?? '';
+        final title = _str(props['title']) ?? 'Our Story';
+        final subtitle = _str(props['subtitle']) ?? '';
+        final body = _str(props['body']) ?? '';
+        final image = _str(props['image']) ?? '';
 
         return '''<section class="$wrapClass">
   <div class="container">
@@ -641,8 +641,8 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'features':
-        final title = props['title'] as String? ?? 'Features';
-        final subtitle = props['subtitle'] as String? ?? '';
+        final title = _str(props['title']) ?? 'Features';
+        final subtitle = _str(props['subtitle']) ?? '';
         final items = (props['items'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
         return '''<section class="$wrapClass">
@@ -665,12 +665,12 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'visit':
-        final title = props['title'] as String? ?? 'Visit Us';
-        final subtitle = props['subtitle'] as String? ?? '';
-        final address = props['address'] as String? ?? '';
-        final hours = props['hours'] as String? ?? '';
-        final phone = props['phone'] as String? ?? '';
-        final ctaText = props['ctaText'] as String? ?? 'Get Directions';
+        final title = _str(props['title']) ?? 'Visit Us';
+        final subtitle = _str(props['subtitle']) ?? '';
+        final address = _str(props['address']) ?? '';
+        final hours = _str(props['hours']) ?? '';
+        final phone = _str(props['phone']) ?? '';
+        final ctaText = _str(props['ctaText']) ?? 'Get Directions';
 
         return '''<section class="$wrapClass">
   <div class="container">
@@ -689,8 +689,8 @@ class TemplateHtmlCompiler {
 
       case 'statistics':
       case 'stats':
-        final title = props['title'] as String? ?? props['headline'] as String? ?? '';
-        final subtitle = props['subtitle'] as String? ?? props['subheadline'] as String? ?? '';
+        final title = _str(props['title']) ?? _str(props['headline']) ?? '';
+        final subtitle = _str(props['subtitle']) ?? _str(props['subheadline']) ?? '';
         final rawMetrics = (props['metrics'] ?? props['items'] ?? props['stats']) as List? ?? [];
         final metrics = rawMetrics.map((e) => e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{}).toList();
 
@@ -717,8 +717,8 @@ class TemplateHtmlCompiler {
 
       case 'testimonials':
       case 'reviews':
-        final title = props['title'] as String? ?? 'What Our Clients Say';
-        final subtitle = props['subtitle'] as String? ?? '';
+        final title = _str(props['title']) ?? 'What Our Clients Say';
+        final subtitle = _str(props['subtitle']) ?? '';
         final rawItems = (props['items'] ?? props['testimonials'] ?? props['reviews']) as List? ?? [];
         final items = rawItems.map((e) => e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{}).toList();
 
@@ -733,7 +733,7 @@ class TemplateHtmlCompiler {
           final quote = t['quote'] ?? t['text'] ?? t['body'] ?? '';
           final author = t['author'] ?? t['name'] ?? '';
           final role = t['role'] ?? t['title'] ?? t['company'] ?? '';
-          final avatar = t['avatar'] ?? t['image'] ?? '';
+          final avatar = _str(t['avatar']) ?? _str(t['image']) ?? '';
           return '''<div class="testimonial-card">
         <div class="testimonial-stars">★★★★★</div>
         <div class="testimonial-quote">"${_escape(quote.toString())}"</div>
@@ -751,8 +751,8 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'faq':
-        final title = props['title'] as String? ?? 'Frequently Asked Questions';
-        final subtitle = props['subtitle'] as String? ?? '';
+        final title = _str(props['title']) ?? 'Frequently Asked Questions';
+        final subtitle = _str(props['subtitle']) ?? '';
         final rawItems = (props['items'] ?? props['faqs'] ?? props['questions']) as List? ?? [];
         final items = rawItems.map((e) => e is Map ? Map<String, dynamic>.from(e) : <String, dynamic>{}).toList();
 
@@ -779,8 +779,8 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'gallery':
-        final title = props['title'] as String? ?? '';
-        final subtitle = props['subtitle'] as String? ?? '';
+        final title = _str(props['title']) ?? '';
+        final subtitle = _str(props['subtitle']) ?? '';
         final rawImages = (props['images'] ?? props['items'] ?? props['photos']) as List? ?? [];
         final images = rawImages.map((e) {
           if (e is Map) return Map<String, dynamic>.from(e);
@@ -806,9 +806,9 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'cta':
-        final headline = props['headline'] as String? ?? 'Ready to Begin?';
-        final description = props['description'] as String? ?? '';
-        final buttonText = props['buttonText'] as String? ?? 'Contact Us';
+        final headline = _str(props['headline']) ?? 'Ready to Begin?';
+        final description = _str(props['description']) ?? '';
+        final buttonText = _str(props['buttonText']) ?? 'Contact Us';
 
         return '''<section class="$wrapClass">
   <div class="container">
@@ -821,7 +821,7 @@ class TemplateHtmlCompiler {
 </section>''';
 
       case 'footer':
-        final copyright = props['copyright'] as String? ?? '© 2026 All rights reserved.';
+        final copyright = _str(props['copyright']) ?? '© 2026 All rights reserved.';
         final links = (props['links'] as List?)?.cast<Map<String, dynamic>>() ?? [];
         final linksHtml = links.map((l) => '<a href="#" class="footer-link">${_escape(l["label"]?.toString() ?? "")}</a>').join('');
         return '''<footer class="footer">
@@ -834,6 +834,18 @@ class TemplateHtmlCompiler {
       default:
         return '';
     }
+  }
+
+  /// Reads a text prop. Newer templates store images as {src, alt} maps,
+  /// so a map yields its src (or url) instead of throwing on a cast.
+  static String? _str(dynamic value) {
+    if (value == null) return null;
+    if (value is String) return value;
+    if (value is Map) {
+      final src = value['src'] ?? value['url'];
+      return src is String ? src : null;
+    }
+    return value.toString();
   }
 
   static String _escape(String text) {

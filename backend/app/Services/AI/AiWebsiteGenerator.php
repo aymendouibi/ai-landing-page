@@ -61,6 +61,10 @@ class AiWebsiteGenerator
         $reportProgress(20, 'Matching design recipe & typography...');
         $normIndustry = strtolower($preferredIndustry ?? 'general');
         $recipe = DesignRecipe::findByIndustry($normIndustry)?->theme;
+        if (!isset($recipe['typography']['headingFamily'])) {
+            // Seeded recipes use a different shape; only full themes are safe to apply.
+            $recipe = null;
+        }
 
         // STAGE 2: High-speed unified generation
         $reportProgress(45, 'Generating brand copywriting, sections, and layout...');
@@ -75,7 +79,7 @@ class AiWebsiteGenerator
         $tokensUsed = ($response['tokens_input'] ?? 0) + ($response['tokens_output'] ?? 0);
         $data = PromptHelper::extractJson($response['content']);
 
-        $siteName = $data['business_name'] ?? 'Apex Form Studio';
+        $siteName = $data['business_name'] ?? 'My Business';
         $industry = strtolower($data['industry'] ?? $preferredIndustry ?? 'general');
 
         // STAGE 3: Document Assembly
@@ -114,7 +118,6 @@ class AiWebsiteGenerator
 
         // Hero image
         $heroImage = self::INDUSTRY_HERO_IMAGES[$industry]
-            ?? self::INDUSTRY_HERO_IMAGES['architecture']
             ?? self::INDUSTRY_HERO_IMAGES['default'];
 
         $sections = [];
@@ -130,10 +133,10 @@ class AiWebsiteGenerator
             'visible' => true,
             'props' => [
                 'headline' => $hero['headline'] ?? "Welcome to {$siteName}",
-                'subheadline' => $hero['subheadline'] ?? ($data['tagline'] ?? 'Architectural excellence and innovative design.'),
-                'ctaText' => $hero['ctaText'] ?? 'Explore Projects',
+                'subheadline' => $hero['subheadline'] ?? ($data['tagline'] ?? ''),
+                'ctaText' => $hero['ctaText'] ?? 'Learn more',
                 'ctaLink' => $hero['ctaLink'] ?? '#features',
-                'secondaryCtaText' => $hero['secondaryCtaText'] ?? 'Contact Studio',
+                'secondaryCtaText' => $hero['secondaryCtaText'] ?? 'Contact us',
                 'secondaryCtaLink' => $hero['secondaryCtaLink'] ?? '#contact',
                 'image' => ['src' => $heroImage, 'alt' => $siteName],
             ],
@@ -144,9 +147,9 @@ class AiWebsiteGenerator
         // 2. Features Section
         $features = $data['features'] ?? [];
         $featureItems = $features['items'] ?? [
-            ['icon' => 'zap', 'title' => 'Innovative Design', 'description' => 'Forward-thinking architectural solutions.'],
-            ['icon' => 'shield', 'title' => 'Sustainable Execution', 'description' => 'Committed to environmental longevity.'],
-            ['icon' => 'sparkles', 'title' => 'Urban Context', 'description' => 'Harmonizing spaces with civic identity.'],
+            ['icon' => 'sparkles', 'title' => 'Quality first', 'description' => 'Describe what makes your work stand out.'],
+            ['icon' => 'heart', 'title' => 'Personal service', 'description' => 'Explain how you take care of your customers.'],
+            ['icon' => 'check-circle', 'title' => 'Reliable', 'description' => 'Tell visitors why they can count on you.'],
         ];
         $sections[] = [
             'id' => 'sec_feat_' . Str::random(8),
@@ -155,8 +158,8 @@ class AiWebsiteGenerator
             'order' => $order++,
             'visible' => true,
             'props' => [
-                'title' => $features['title'] ?? 'Our Disciplines',
-                'subtitle' => $features['subtitle'] ?? 'Holistic architecture engineered for human experience.',
+                'title' => $features['title'] ?? 'What we offer',
+                'subtitle' => $features['subtitle'] ?? '',
                 'items' => $featureItems,
             ],
             'styles' => ['background' => 'default'],
@@ -173,8 +176,8 @@ class AiWebsiteGenerator
             'visible' => true,
             'props' => [
                 'headline' => $about['headline'] ?? "About {$siteName}",
-                'description' => $about['description'] ?? "We craft visionary buildings and urban spaces that balance functional pragmatism with striking architectural aesthetics.",
-                'highlights' => $about['highlights'] ?? ['Sustainable design', 'Urban precision', 'Award-winning masterplanning'],
+                'description' => $about['description'] ?? ($data['tagline'] ?? ''),
+                'highlights' => $about['highlights'] ?? [],
             ],
             'styles' => ['background' => 'surface'],
             'responsive' => [],
@@ -183,9 +186,9 @@ class AiWebsiteGenerator
         // 4. Statistics Section
         $statistics = $data['statistics'] ?? [];
         $statItems = $statistics['items'] ?? [
-            ['value' => '120+', 'label' => 'Projects Realized'],
-            ['value' => '15', 'label' => 'Design Accolades'],
-            ['value' => '100%', 'label' => 'Sustainable Standards'],
+            ['value' => '1', 'label' => 'Mission'],
+            ['value' => '7/7', 'label' => 'Here for you'],
+            ['value' => '100%', 'label' => 'Commitment'],
         ];
         $sections[] = [
             'id' => 'sec_stat_' . Str::random(8),
@@ -203,18 +206,18 @@ class AiWebsiteGenerator
         // 5. Testimonials Section
         $testimonials = $data['testimonials'] ?? [];
         $testItems = $testimonials['items'] ?? [
-            ['quote' => 'Apex Form Studio transformed our urban development vision into an iconic architectural reality.', 'author' => 'David Sterling', 'role' => 'Principal Developer'],
-            ['quote' => 'Uncompromising precision, ecological awareness, and profound aesthetic judgment.', 'author' => 'Sarah Lin', 'role' => 'Civic Planning Director'],
+            ['quote' => 'Add a review from a real customer here.', 'author' => 'Customer name', 'role' => 'Customer'],
         ];
         $sections[] = [
             'id' => 'sec_test_' . Str::random(8),
             'component' => 'testimonials',
             'variant' => 'cards_grid',
             'order' => $order++,
-            'visible' => true,
+            // Hidden until the owner adds real reviews (shown again from Layers).
+            'visible' => false,
             'props' => [
-                'title' => 'Client Endorsements',
-                'subtitle' => 'Trusted by leading urban developers and private patrons worldwide.',
+                'title' => 'What our customers say',
+                'subtitle' => '',
                 'items' => $testItems,
             ],
             'styles' => ['background' => 'surface'],
@@ -230,9 +233,9 @@ class AiWebsiteGenerator
             'order' => $order++,
             'visible' => true,
             'props' => [
-                'headline' => $cta['headline'] ?? 'Ready to shape the future of space?',
-                'description' => $cta['description'] ?? 'Connect with our team to initiate your next project monograph.',
-                'buttonText' => $cta['buttonText'] ?? 'Initiate Consultation',
+                'headline' => $cta['headline'] ?? 'Ready to get started?',
+                'description' => $cta['description'] ?? '',
+                'buttonText' => $cta['buttonText'] ?? 'Contact us',
                 'buttonLink' => $cta['buttonLink'] ?? '#contact',
             ],
             'styles' => ['background' => 'surface'],
@@ -248,8 +251,8 @@ class AiWebsiteGenerator
             'order' => $order++,
             'visible' => true,
             'props' => [
-                'title' => $contact['title'] ?? 'Inquire With Our Studio',
-                'description' => $contact['description'] ?? 'Discuss project feasibility or collaborate on urban research.',
+                'title' => $contact['title'] ?? 'Get in touch',
+                'description' => $contact['description'] ?? '',
             ],
             'styles' => ['background' => 'default'],
             'responsive' => [],
@@ -308,10 +311,10 @@ class AiWebsiteGenerator
             'navigation' => [
                 'logo' => ['text' => $siteName],
                 'items' => [
-                    ['label' => 'Home', 'href' => '#', 'type' => 'link'],
-                    ['label' => 'Disciplines', 'href' => '#features', 'type' => 'link'],
-                    ['label' => 'About', 'href' => '#about', 'type' => 'link'],
-                    ['label' => 'Consultation', 'href' => '#contact', 'type' => 'button'],
+                    ['label' => $data['navigation']['home'] ?? 'Home', 'href' => '#', 'type' => 'link'],
+                    ['label' => $features['title'] ?? 'What we offer', 'href' => '#features', 'type' => 'link'],
+                    ['label' => $data['navigation']['about'] ?? 'About', 'href' => '#about', 'type' => 'link'],
+                    ['label' => $cta['buttonText'] ?? 'Contact us', 'href' => '#contact', 'type' => 'button'],
                 ],
                 'style' => 'transparent',
             ],

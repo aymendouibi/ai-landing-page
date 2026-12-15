@@ -174,6 +174,24 @@ class AdService {
     }
   }
 
+  String? _deferredVideoAdTag;
+
+  /// Queue a video ad to be shown later instead of right now. Used after a
+  /// website is created so the user sees their new site before any ad.
+  void deferVideoAd({required String adTag}) {
+    if (!shouldShowAds) return;
+    _deferredVideoAdTag = adTag;
+  }
+
+  /// Show the ad queued with [deferVideoAd], if any (e.g. when the user
+  /// leaves the editor for the first time after creating a site).
+  Future<bool> showDeferredVideoAd() async {
+    final tag = _deferredVideoAdTag;
+    if (tag == null) return false;
+    _deferredVideoAdTag = null;
+    return showVideoAd(adTag: tag);
+  }
+
   /// Show a video ad for high-value actions (e.g. creating a new website, publishing).
   /// Falls back to an interstitial ad if video ad is unavailable.
   Future<bool> showVideoAd({

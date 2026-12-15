@@ -1,0 +1,244 @@
+{
+  "template": {
+    "slug": "brightnest-cleaning",
+    "name": "BrightNest Cleaning",
+    "description": "Friendly, trustworthy site for cleaning and home-service businesses: clear packages, a happiness guarantee and an easy quote request.",
+    "industry": "Home Cleaning Service",
+    "badge": "✦ INSURED & VETTED",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "BrightNest Cleaning",
+      "theme": {
+        "colors": {
+          "primary": "#0EA5E9",
+          "secondary": "#38BDF8",
+          "accent": "#22C55E",
+          "background": "#FFFFFF",
+          "surface": "#F0F9FF",
+          "text": {
+            "primary": "#0F172A",
+            "secondary": "#475569",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "Poppins",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0.75rem",
+            "medium": "999px",
+            "large": "1.5rem"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "BrightNest Cleaning"
+      },
+      "items": [
+        {
+          "label": "Packages",
+          "href": "#packages"
+        },
+        {
+          "label": "How it works",
+          "href": "#how"
+        },
+        {
+          "label": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "label": "Get a quote",
+          "href": "#contact",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "BrightNest Cleaning | Home cleaning",
+          "description": "Friendly, trustworthy site for cleaning and home-service businesses: clear packages, a happiness guarantee and an easy quote request."
+        },
+        "sections": [
+          {
+            "id": "sec_clean_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Same-week bookings · 5-star rated",
+              "headline": "Come home to a\nspotless house.",
+              "subheadline": "Vetted, insured cleaners for regular, deep and move-out cleans. Not happy? We come back and fix it for free.",
+              "ctaText": "Get a free quote",
+              "ctaLink": "#contact",
+              "secondaryCtaText": "See packages",
+              "secondaryCtaLink": "#packages",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Cleaner wiping a window"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "variant": "split_image",
+            "order": 0
+          },
+          {
+            "id": "sec_clean_stats",
+            "component": "statistics",
+            "props": {
+              "items": [
+                {
+                  "value": "2,400+",
+                  "label": "Homes cleaned"
+                },
+                {
+                  "value": "4.9★",
+                  "label": "Average rating"
+                },
+                {
+                  "value": "100%",
+                  "label": "Insured staff"
+                }
+              ]
+            },
+            "styles": {
+              "background": "brand"
+            },
+            "visible": true,
+            "order": 1
+          },
+          {
+            "id": "sec_clean_how",
+            "component": "features",
+            "props": {
+              "title": "Booked in three steps",
+              "items": [
+                {
+                  "icon": "calendar",
+                  "title": "Pick a time",
+                  "description": "Choose a slot online or call us. Weekends available."
+                },
+                {
+                  "icon": "sparkles",
+                  "title": "We clean",
+                  "description": "The same trusted cleaner each visit, with all supplies included."
+                },
+                {
+                  "icon": "shield-check",
+                  "title": "You relax",
+                  "description": "Covered by our 24-hour happiness guarantee."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "steps"
+          },
+          {
+            "id": "sec_clean_packages",
+            "component": "products",
+            "props": {
+              "title": "Simple, upfront pricing",
+              "subtitle": "Prices for a two-bedroom home. Larger homes are quoted on request.",
+              "items": [
+                {
+                  "name": "Regular clean",
+                  "price": "$120",
+                  "description": "Kitchen, bathrooms, dusting, floors and bins. Weekly or fortnightly."
+                },
+                {
+                  "name": "Deep clean",
+                  "price": "$240",
+                  "description": "Everything in a regular clean plus inside appliances, skirting and grout."
+                },
+                {
+                  "name": "Move-out clean",
+                  "price": "$320",
+                  "description": "Landlord-ready finish to help you get your deposit back."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 3
+          },
+          {
+            "id": "sec_clean_faq",
+            "component": "faq",
+            "props": {
+              "title": "Questions we get a lot",
+              "items": [
+                {
+                  "question": "Do I need to be home?",
+                  "answer": "No. Many clients leave a key or a door code. Your cleaner is background-checked and insured."
+                },
+                {
+                  "question": "Do you bring supplies?",
+                  "answer": "Yes, all products and equipment are included. Ask for eco-friendly products at no extra cost."
+                },
+                {
+                  "question": "Can I cancel?",
+                  "answer": "Free cancellation up to 24 hours before your booking."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_clean_contact",
+            "component": "contact",
+            "props": {
+              "title": "Get your free quote",
+              "description": "Tell us about your home and we'll reply within one working day.",
+              "phone": "(555) 018-4410",
+              "email": "book@brightnest.example",
+              "address": "Serving Springfield and nearby towns"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          },
+          {
+            "id": "sec_clean_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 BrightNest Cleaning"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 6
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -13,6 +13,7 @@ class SessionManager {
   static const _localeKey = 'app_locale';
   static const _dashboardShowcaseKey = 'has_seen_dashboard_showcase';
   static const _editorShowcaseKey = 'has_seen_editor_showcase';
+  static const _editorLandscapeKey = 'editor_prefers_landscape';
   static const _newWebsiteShowcaseKey = 'has_seen_new_website_showcase';
 
   static Future<void> saveSession({
@@ -172,6 +173,17 @@ class SessionManager {
   static Future<void> setEditorShowcaseSeen([bool seen = true]) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_editorShowcaseKey, seen);
+  }
+
+  /// The editor opens in portrait unless the user switched it to landscape.
+  static Future<bool> editorPrefersLandscape() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_editorLandscapeKey) ?? false;
+  }
+
+  static Future<void> setEditorPrefersLandscape(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_editorLandscapeKey, value);
   }
 
   static Future<bool> hasSeenNewWebsiteShowcase() async {

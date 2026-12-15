@@ -19,19 +19,28 @@ class AdminAiSettingsTest extends TestCase
         $response = $this->actingAs($admin)->get('/admin/ai-settings');
         $response->assertStatus(200)
             ->assertSee('Configuration Modèle IA (OpenRouter)')
-            ->assertSee('Gemini 2.5 Flash');
+            ->assertSee('Auto · Best free');
 
-        // Update model to Claude 3.5 Sonnet
+        // Pick a specific free model
         $updateResp = $this->actingAs($admin)->post('/admin/ai-settings', [
-            'model' => 'anthropic/claude-3.5-sonnet',
+            'model' => 'google/gemma-4-31b-it:free',
             'task' => 'global',
         ]);
 
         $updateResp->assertRedirect();
 
-        // ModelSelector should now resolve anthropic/claude-3.5-sonnet for document generation and editing
+        // ModelSelector should now resolve it for document generation and editing
         $modelSelector = app(ModelSelector::class);
-        $this->assertEquals('anthropic/claude-3.5-sonnet', $modelSelector->getModelForTask('document_generation'));
-        $this->assertEquals('anthropic/claude-3.5-sonnet', $modelSelector->getModelForTask('editing'));
+        $this->assertEquals('google/gemma-4-31b-it:free', $modelSelector->getModelForTask('document_generation'));
+        $this->assertEquals('google/gemma-4-31b-it:free', $modelSelector->getModelForTask('editing'));
+    }
+
+    public function test_paid_models_are_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+        $this->actingAs($admin)->post('/admin/ai-settings', [
+            'model' => 'anthropic/claude-3.5-sonnet',
+        ])->assertSessionHasErrors('model');
     }
 }

@@ -1,0 +1,216 @@
+{
+  "template": {
+    "slug": "smile-harbor-dental",
+    "name": "Smile Harbor Dental",
+    "description": "Calm, reassuring site for dentists, clinics and healthcare practices with treatments, insurance info, FAQs and appointment booking.",
+    "industry": "Dental Clinic & Healthcare",
+    "badge": "✦ NEW PATIENTS WELCOME",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Smile Harbor Dental",
+      "theme": {
+        "colors": {
+          "primary": "#0D9488",
+          "secondary": "#14B8A6",
+          "accent": "#5EEAD4",
+          "background": "#FFFFFF",
+          "surface": "#F0FDFA",
+          "text": {
+            "primary": "#134E4A",
+            "secondary": "#4B5563",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "DM Sans",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0.5rem",
+            "medium": "1.25rem",
+            "large": "1.75rem"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Smile Harbor Dental"
+      },
+      "items": [
+        {
+          "label": "Treatments",
+          "href": "#treatments"
+        },
+        {
+          "label": "About",
+          "href": "#about"
+        },
+        {
+          "label": "FAQ",
+          "href": "#faq"
+        },
+        {
+          "label": "Book",
+          "href": "#contact",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Smile Harbor Dental | Family dentist",
+          "description": "Calm, reassuring site for dentists, clinics and healthcare practices with treatments, insurance info, FAQs and appointment booking."
+        },
+        "sections": [
+          {
+            "id": "sec_dental_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Accepting new patients",
+              "headline": "Gentle dental care\nfor the whole family.",
+              "subheadline": "Check-ups, cleanings, whitening and emergency appointments in a calm, modern clinic. Most insurance plans accepted.",
+              "ctaText": "Book an appointment",
+              "ctaLink": "#contact",
+              "secondaryCtaText": "Our treatments",
+              "secondaryCtaLink": "#treatments",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Bright modern dental treatment room"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 0
+          },
+          {
+            "id": "sec_dental_treatments",
+            "component": "features",
+            "props": {
+              "title": "Treatments",
+              "subtitle": "Everything your smile needs under one roof.",
+              "items": [
+                {
+                  "icon": "smile",
+                  "title": "Check-ups & cleaning",
+                  "description": "Twice-yearly exams and hygiene visits to keep problems away."
+                },
+                {
+                  "icon": "sparkles",
+                  "title": "Whitening",
+                  "description": "In-chair or take-home whitening, safe for sensitive teeth."
+                },
+                {
+                  "icon": "siren",
+                  "title": "Emergency care",
+                  "description": "Same-day appointments for pain, chips and broken teeth."
+                },
+                {
+                  "icon": "baby",
+                  "title": "Children's dentistry",
+                  "description": "Patient, playful care that makes kids look forward to visits."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 1
+          },
+          {
+            "id": "sec_dental_about",
+            "component": "about",
+            "props": {
+              "headline": "A clinic that puts you at ease",
+              "description": "Dr. Lena Ortiz and her team have cared for local families for over 15 years. We explain every step, never rush, and offer sedation for nervous patients.",
+              "highlights": [
+                "Evening and Saturday appointments",
+                "Digital X-rays with low radiation",
+                "Interest-free payment plans"
+              ],
+              "image": {
+                "src": "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=900&q=80",
+                "alt": "Dentist reviewing an X-ray"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "image_right"
+          },
+          {
+            "id": "sec_dental_faq",
+            "component": "faq",
+            "props": {
+              "title": "Frequently asked questions",
+              "items": [
+                {
+                  "question": "Do you accept my insurance?",
+                  "answer": "We work with most major dental plans and will check your coverage before treatment."
+                },
+                {
+                  "question": "I'm nervous about the dentist. Can you help?",
+                  "answer": "Absolutely. Tell us when you book. We go at your pace and offer sedation options."
+                },
+                {
+                  "question": "What if I have a dental emergency?",
+                  "answer": "Call us first thing. We keep slots free every day for emergencies."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 3
+          },
+          {
+            "id": "sec_dental_contact",
+            "component": "contact",
+            "props": {
+              "title": "Book your visit",
+              "description": "Mon–Thu 8am–7pm · Fri 8am–4pm · Sat 9am–1pm",
+              "phone": "(555) 012-3344",
+              "email": "care@smileharbor.example",
+              "address": "5 Harbor Road, Suite 200, Springfield"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_dental_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Smile Harbor Dental"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          }
+        ]
+      }
+    ]
+  }
+}

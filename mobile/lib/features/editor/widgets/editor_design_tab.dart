@@ -42,7 +42,10 @@ class EditorDesignTab extends StatelessWidget {
                 return GestureDetector(
                   onTap: () => controller.selectColorPreset(preset),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: preset.bg,
                       borderRadius: BorderRadius.circular(16),
@@ -55,7 +58,9 @@ class EditorDesignTab extends StatelessWidget {
                       boxShadow: [
                         if (isSelected)
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                            color: const Color(
+                              0xFF2563EB,
+                            ).withValues(alpha: 0.15),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -95,7 +100,9 @@ class EditorDesignTab extends StatelessWidget {
                                     color: preset.dot2,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: Colors.black.withValues(alpha: 0.08),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.08,
+                                      ),
                                       width: 0.8,
                                     ),
                                   ),
@@ -151,7 +158,10 @@ class EditorDesignTab extends StatelessWidget {
                 return GestureDetector(
                   onTap: () => controller.selectFontPreset(preset),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceNeutralOf(context),
                       borderRadius: BorderRadius.circular(16),
@@ -164,7 +174,9 @@ class EditorDesignTab extends StatelessWidget {
                       boxShadow: [
                         if (isSelected)
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                            color: const Color(
+                              0xFF2563EB,
+                            ).withValues(alpha: 0.15),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -193,7 +205,9 @@ class EditorDesignTab extends StatelessWidget {
                             maxLines: 1,
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
                               color: isSelected
                                   ? AppColors.inkOf(context)
                                   : AppColors.inkMutedOf(context),
@@ -213,4 +227,3 @@ class EditorDesignTab extends StatelessWidget {
     );
   }
 }
-

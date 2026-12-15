@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -6,7 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../../../core/designsystem/colors.dart';
 import '../../profile/components/subscription_plan_sheet.dart';
-import '../services/template_html_compiler.dart';
+import '../../editor/editor_controller.dart';
 import '../templates_controller.dart';
 
 class TemplateRealPreviewModal extends StatefulWidget {
@@ -51,9 +53,18 @@ class _TemplateRealPreviewModalState extends State<TemplateRealPreviewModal> {
     _initWebView();
   }
 
+  /// The template is shown in the same renderer as the editor and published
+  /// sites (read-only preview mode), so what you see is what you get.
+  /// `editor=true` stays so the backend serves the renderer; `preview=true`
+  /// turns editing off.
+  static String get previewUrl {
+    final base = EditorController.rendererUrl;
+    return '$base${base.contains('?') ? '&' : '?'}preview=true';
+  }
+
   void _initWebView() {
     final doc = _extractDocument(widget.template);
-    final compiledHtml = TemplateHtmlCompiler.compileHtml(doc);
+    final jsonLiteral = jsonEncode(jsonEncode(doc));
 
     try {
       _webViewController = WebViewController()
@@ -64,12 +75,20 @@ class _TemplateRealPreviewModalState extends State<TemplateRealPreviewModal> {
             onPageStarted: (_) {
               if (mounted) setState(() => _isLoading = true);
             },
-            onPageFinished: (_) {
+            onPageFinished: (_) async {
+              try {
+                // React may not have mounted yet: retry until it has.
+                await _webViewController.runJavaScript(
+                  '(function inject(n){ if (window.updateDocument) { window.updateDocument($jsonLiteral); } else if (n > 0) { setTimeout(function(){ inject(n - 1); }, 50); } })(100);',
+                );
+              } catch (_) {}
+              // Give React time to paint the template before revealing it.
+              await Future<void>.delayed(const Duration(milliseconds: 400));
               if (mounted) setState(() => _isLoading = false);
             },
           ),
         )
-        ..loadHtmlString(compiledHtml);
+        ..loadRequest(Uri.parse(previewUrl));
     } catch (_) {
       // In headless unit test environments
       _isLoading = false;

@@ -34,6 +34,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/login', [AuthController::class, 'login']);
         Route::post('/google', [AuthController::class, 'google']);
         Route::post('/apple', [AuthController::class, 'apple']);
+        Route::post('/forgot-password', [\App\Http\Controllers\Auth\PasswordResetController::class, 'sendResetLink'])
+            ->middleware('throttle:5,1');
     });
 
     // Public Template Browsing
@@ -51,12 +53,13 @@ Route::prefix('v1')->group(function () {
     Route::post('/billing/webhook/stripe', [BillingWebhookController::class, 'stripe']);
     Route::post('/billing/webhook/revenuecat', [BillingWebhookController::class, 'revenuecat']);
 
-    // Public Scheduled Cron Webhook (Free forever: triggered via GitHub Actions, cron-job.org, or curl)
-    Route::match(['get', 'post'], '/cron/remind-drafts', function (\Illuminate\Http\Request $request, \App\Services\NotificationService $service) {
-        $secret = config('app.cron_secret', env('CRON_SECRET', 'landingcraft-free-cron'));
-        $provided = $request->query('secret') ?: $request->header('X-Cron-Secret') ?: $request->input('secret');
+    // Scheduled cron webhook (triggered daily by .github/workflows/scheduled-draft-reminders.yml).
+    // Requires CRON_SECRET to be set; the caller must send it in the X-Cron-Secret header.
+    Route::post('/cron/remind-drafts', function (\Illuminate\Http\Request $request, \App\Services\NotificationService $service) {
+        $secret = (string) config('app.cron_secret');
+        $provided = (string) $request->header('X-Cron-Secret');
 
-        if ($provided !== $secret && $provided !== config('app.key')) {
+        if ($secret === '' || $provided === '' || !hash_equals($secret, $provided)) {
             return response()->json(['error' => 'Unauthorized cron access'], 401);
         }
 

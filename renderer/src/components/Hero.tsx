@@ -21,12 +21,54 @@ interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({ variant = 'centered', props, styles = {} }) => {
-  const isSplit = variant === 'split_image';
+  const isReverse = variant === 'split_reverse';
+  const isSplit = variant === 'split_image' || isReverse;
   const isMinimal = variant === 'minimal';
+  const imageSrc =
+    typeof props.image === 'string' ? (props.image as string) : props.image?.src || (props.image as any)?.url;
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
   const textAlign = rawAlign !== 'inherit' ? rawAlign : isSplit ? 'left' : 'center';
   const alignJustify =
     textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start';
+
+  // Full-bleed: the photo fills the section, text sits on a dark fade.
+  if (variant === 'fullbleed' && imageSrc) {
+    const align = rawAlign !== 'inherit' ? rawAlign : 'left';
+    return (
+      <div
+        className="hero-fullbleed"
+        role="img"
+        aria-label={(typeof props.image === 'object' && props.image?.alt) || props.headline}
+        style={{ backgroundImage: `url("${imageSrc.replace(/"/g, '%22')}")` }}
+      >
+        <div className="container" style={{ textAlign: align }}>
+          <h1
+            className="text-h1"
+            style={{ marginBottom: '1.25rem', maxWidth: '820px', ...getHeadlineStyle(props.headlineSize, 'h1') }}
+          >
+            {props.headline}
+          </h1>
+          {props.subheadline && (
+            <p className="text-lead" style={{ marginBottom: '2rem' }}>
+              {props.subheadline}
+            </p>
+          )}
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: align === 'center' ? 'center' : 'flex-start' }}>
+            {props.ctaText && (
+              <a href={props.ctaLink || '#'} className="btn btn-primary">
+                {props.ctaText} <ArrowRight size={18} />
+              </a>
+            )}
+            {props.secondaryCtaText && (
+              <a href={props.secondaryCtaLink || '#'} className="btn btn-secondary">
+                {props.secondaryCtaText}
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (isSplit) {
     return (
@@ -66,10 +108,10 @@ export const Hero: React.FC<HeroProps> = ({ variant = 'centered', props, styles 
               </div>
             </div>
 
-            <div>
+            <div style={isReverse ? { order: -1 } : undefined}>
               <img
                 src={
-                  props.image?.src ||
+                  imageSrc ||
                   'https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=800&q=80'
                 }
                 alt={props.image?.alt || props.headline}

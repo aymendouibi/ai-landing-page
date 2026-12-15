@@ -22,7 +22,7 @@ class EditorFloatingBottomDock extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          // 2. Rounded Navigation Dock: [+ Add | ✎ Edit | Layers | Design]
+          // 2. Rounded Navigation Dock: [✎ Edit | Sections | Style]
           AppShowcase.item(
             key: controller.showcaseDockKey,
             title: 'showcase_toolkit_title'.tr,
@@ -52,36 +52,19 @@ class EditorFloatingBottomDock extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   EditorDockItem(
-                    icon: LucideIcons.plus,
-                    label: 'tab_add'.tr,
-                    onTap: () {
-                      controller.selectedTab.value = 0;
-                      controller.isPanelOpen.value = true;
-                    },
-                  ),
-                  EditorDockItem(
                     icon: LucideIcons.pencil,
                     label: 'tab_edit'.tr,
-                    onTap: () {
-                      controller.selectedTab.value = 1;
-                      controller.isPanelOpen.value = true;
-                    },
+                    onTap: () => controller.openTab(1),
                   ),
                   EditorDockItem(
                     icon: LucideIcons.layers,
-                    label: 'tab_layers'.tr,
-                    onTap: () {
-                      controller.selectedTab.value = 2;
-                      controller.isPanelOpen.value = true;
-                    },
+                    label: 'tab_sections'.tr,
+                    onTap: () => controller.openTab(2),
                   ),
                   EditorDockItem(
                     icon: LucideIcons.palette,
-                    label: 'tab_design'.tr,
-                    onTap: () {
-                      controller.selectedTab.value = 3;
-                      controller.isPanelOpen.value = true;
-                    },
+                    label: 'tab_style'.tr,
+                    onTap: () => controller.openTab(3),
                   ),
                 ],
               ),
@@ -151,36 +134,19 @@ class EditorLandscapeFloatingDock extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       EditorCompactDockItem(
-                        icon: LucideIcons.plus,
-                        label: isVeryNarrow ? '' : 'tab_add'.tr,
-                        onTap: () {
-                          controller.selectedTab.value = 0;
-                          controller.isPanelOpen.value = true;
-                        },
-                      ),
-                      EditorCompactDockItem(
                         icon: LucideIcons.pencil,
                         label: isVeryNarrow ? '' : 'tab_edit'.tr,
-                        onTap: () {
-                          controller.selectedTab.value = 1;
-                          controller.isPanelOpen.value = true;
-                        },
+                        onTap: () => controller.openTab(1),
                       ),
                       EditorCompactDockItem(
                         icon: LucideIcons.layers,
-                        label: isVeryNarrow ? '' : 'tab_layers'.tr,
-                        onTap: () {
-                          controller.selectedTab.value = 2;
-                          controller.isPanelOpen.value = true;
-                        },
+                        label: isVeryNarrow ? '' : 'tab_sections'.tr,
+                        onTap: () => controller.openTab(2),
                       ),
                       EditorCompactDockItem(
                         icon: LucideIcons.palette,
-                        label: isVeryNarrow ? '' : 'tab_design'.tr,
-                        onTap: () {
-                          controller.selectedTab.value = 3;
-                          controller.isPanelOpen.value = true;
-                        },
+                        label: isVeryNarrow ? '' : 'tab_style'.tr,
+                        onTap: () => controller.openTab(3),
                       ),
                     ],
                   ),

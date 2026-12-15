@@ -196,7 +196,10 @@ declare global {
 function App() {
   const [viewport, setViewport] = useState<'mobile' | 'tablet' | 'desktop'>('desktop');
   const [currentDoc] = useState<WebsiteDocument>(sampleDocument);
+  // ?preview=true: the app's template preview. Full width, no editing.
+  const isPreview = window.location.search.includes('preview=true');
   const isMobileEditor =
+    isPreview ||
     window.location.search.includes('editor=true') ||
     typeof (window as any).AndroidBridge !== 'undefined' ||
     typeof (window as any).webkit?.messageHandlers?.AndroidBridge !== 'undefined' ||
@@ -233,7 +236,7 @@ function App() {
     return (
       <WebsiteRenderer
         initialDocument={currentDoc}
-        isEditorMode={true}
+        isEditorMode={!isPreview}
         onSectionSelect={handleSectionSelect}
       />
     );

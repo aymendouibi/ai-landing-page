@@ -1,6 +1,8 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../site_setup/site_setup_screen.dart';
+import '../site_setup/site_style_presets.dart';
 import '../../core/designsystem/app_snackbar.dart';
 import '../../core/localization/supported_locales.dart';
 import '../../core/models/website.dart';
@@ -364,8 +366,8 @@ class DashboardController extends GetxController {
       String body =
           'Clean architecture, custom layout, and optimized speed for high conversion.';
       String category = site.status == 'published'
-          ? 'Published Website'
-          : 'Draft Project';
+          ? 'dashboard_published_website'.tr
+          : 'dashboard_draft_project'.tr;
       String ctaText = 'Explore work';
       Color ctaColor = const Color(0xFF111827);
       double ctaBorderRadius = 4.0;
@@ -385,14 +387,16 @@ class DashboardController extends GetxController {
                   (sec['component'] == 'hero' || sec['type'] == 'hero')) {
                 final props = sec['props'] as Map?;
                 if (props != null) {
-                  headline =
-                      props['headline']?.toString() ??
-                      props['title']?.toString() ??
-                      headline;
-                  body =
-                      props['subheadline']?.toString() ??
-                      props['description']?.toString() ??
-                      body;
+                  headline = _plainText(
+                    props['headline']?.toString() ??
+                        props['title']?.toString() ??
+                        headline,
+                  );
+                  body = _plainText(
+                    props['subheadline']?.toString() ??
+                        props['description']?.toString() ??
+                        body,
+                  );
                   ctaText =
                       props['ctaText']?.toString() ??
                       props['cta_text']?.toString() ??
@@ -503,59 +507,70 @@ class DashboardController extends GetxController {
     }
   }
 
+  /// The document a site made from scratch starts with.
+  static Map<String, dynamic> blankDocument() => {
+    'schema_version': 1,
+    'site': {
+      'name': 'Untitled site',
+      'theme': {
+        'colors': {
+          'primary': '#0F172A',
+          'secondary': '#64748B',
+          'accent': '#B85028',
+          'background': '#FFFFFF',
+          'surface': '#F8FAFC',
+          'text': {
+            'primary': '#0F172A',
+            'secondary': '#475569',
+            'inverse': '#FFFFFF',
+          },
+        },
+        'typography': {'headingFamily': 'Inter', 'bodyFamily': 'Inter'},
+      },
+      'settings': {
+        'language': 'en',
+        'googleFonts': ['Inter'],
+      },
+    },
+    'navigation': {
+      'logo': {'text': 'Untitled site'},
+      'items': [],
+    },
+    'pages': [
+      {'id': 'page_home', 'slug': '/', 'title': 'Home', 'sections': []},
+    ],
+  };
+
+  /// Making a site from scratch: name it, pick colours and fonts, then the
+  /// editor opens.
   Future<void> createBlankWebsite() async {
+    await SiteSetupScreen.open(
+      baseDocument: blankDocument(),
+      fromTemplate: false,
+      onCreate: _createBlankWebsite,
+    );
+  }
+
+  Future<void> _createBlankWebsite(SiteSetupResult setup) async {
     try {
       final projects = await ApiClient.getProjects();
       if (projects.isEmpty) {
-        AppSnackbar.info('No workspace project found', title: 'Notice');
         AppSnackbar.info(
           'No workspace project found',
           title: 'common_notice'.tr,
         );
         return;
       }
-      final emptyDocument = {
-        'schema_version': 1,
-        'site': {
-          'name': 'Untitled site',
-          'theme': {
-            'colors': {
-              'primary': '#0F172A',
-              'secondary': '#64748B',
-              'accent': '#B85028',
-              'background': '#FFFFFF',
-              'surface': '#F8FAFC',
-              'text': {
-                'primary': '#0F172A',
-                'secondary': '#475569',
-                'inverse': '#FFFFFF',
-              },
-            },
-            'typography': {'headingFamily': 'Inter', 'bodyFamily': 'Inter'},
-          },
-          'settings': {
-            'language': 'en',
-            'googleFonts': ['Inter'],
-          },
-        },
-        'navigation': {
-          'logo': {'text': 'Untitled site'},
-          'items': [],
-        },
-        'pages': [
-          {'id': 'page_home', 'slug': '/', 'title': 'Home', 'sections': []},
-        ],
-      };
-
       final newSite = await ApiClient.createWebsite(
-        'Untitled site',
+        setup.name,
         projects.first.id,
-        document: emptyDocument,
+        document: setup.applyTo(blankDocument()),
       );
       await SessionManager.recordRecentWebsite(newSite.id);
-      await loadData();
-      AdService.instance.showVideoAd(adTag: 'create_blank_website');
-      openWebsite(newSite.id);
+      loadData();
+      AdService.instance.deferVideoAd(adTag: 'create_blank_website');
+      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': newSite.id})
+          ?.then((_) => loadData());
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {
         SubscriptionView.open();
@@ -589,4 +604,8 @@ class DashboardController extends GetxController {
       Get.offAllNamed(AppRoutes.auth);
     }
   }
+
+  /// Template/AI copy may contain <br> tags; previews show plain text.
+  static String _plainText(String text) =>
+      text.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 }

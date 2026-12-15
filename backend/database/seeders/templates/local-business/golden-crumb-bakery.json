@@ -1,0 +1,211 @@
+{
+  "template": {
+    "slug": "golden-crumb-bakery",
+    "name": "Golden Crumb Bakery",
+    "description": "Cosy site for bakeries, cafés and cake shops with daily bakes, custom-order info and opening hours.",
+    "industry": "Bakery & Café",
+    "badge": "✦ BAKED FRESH DAILY",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Golden Crumb Bakery",
+      "theme": {
+        "colors": {
+          "primary": "#A0522D",
+          "secondary": "#C2703D",
+          "accent": "#E9B872",
+          "background": "#FFFBF5",
+          "surface": "#F8EEDF",
+          "text": {
+            "primary": "#3B2A1E",
+            "secondary": "#7A6352",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "Fraunces",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0.5rem",
+            "medium": "1.25rem",
+            "large": "1.75rem"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Golden Crumb Bakery"
+      },
+      "items": [
+        {
+          "label": "Our bakes",
+          "href": "#bakes"
+        },
+        {
+          "label": "Custom cakes",
+          "href": "#cakes"
+        },
+        {
+          "label": "Visit",
+          "href": "#visit"
+        },
+        {
+          "label": "Pre-order",
+          "href": "#visit",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Golden Crumb Bakery | Artisan bakery",
+          "description": "Cosy site for bakeries, cafés and cake shops with daily bakes, custom-order info and opening hours."
+        },
+        "sections": [
+          {
+            "id": "sec_bakery_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Out of the oven by 7am",
+              "headline": "Real bread,\nbaked before sunrise.",
+              "subheadline": "Slow-fermented sourdough, buttery pastries and celebration cakes made from scratch every morning.",
+              "ctaText": "Pre-order for pickup",
+              "ctaLink": "#visit",
+              "secondaryCtaText": "Today's bakes",
+              "secondaryCtaLink": "#bakes",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Rustic sourdough loaves"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "variant": "split_reverse",
+            "order": 0
+          },
+          {
+            "id": "sec_bakery_bakes",
+            "component": "products",
+            "props": {
+              "title": "Daily favourites",
+              "subtitle": "Arrive early: the croissants sell out by 10am.",
+              "items": [
+                {
+                  "name": "Country sourdough",
+                  "price": "$8",
+                  "description": "36-hour ferment, crackly crust, open crumb.",
+                  "image": "https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "Butter croissant",
+                  "price": "$4",
+                  "description": "Laminated over three days with French butter.",
+                  "image": "https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "Cupcake box (6)",
+                  "price": "$18",
+                  "description": "Vanilla, chocolate and seasonal flavours.",
+                  "image": "https://images.unsplash.com/photo-1486427944299-d1955d23e34d?auto=format&fit=crop&w=600&q=80"
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 1
+          },
+          {
+            "id": "sec_bakery_why",
+            "component": "features",
+            "props": {
+              "title": "Why it tastes better",
+              "items": [
+                {
+                  "icon": "wheat",
+                  "title": "Local flour",
+                  "description": "Stone-milled from a farm 30 miles away."
+                },
+                {
+                  "icon": "timer",
+                  "title": "Slow fermentation",
+                  "description": "Time does the work. No additives or shortcuts."
+                },
+                {
+                  "icon": "heart",
+                  "title": "Made by hand",
+                  "description": "Shaped, filled and decorated by our small team."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "steps"
+          },
+          {
+            "id": "sec_bakery_cakes",
+            "component": "cta",
+            "props": {
+              "headline": "Celebration cakes, made to order",
+              "description": "Birthdays, weddings and everything in between. Order at least 3 days ahead.",
+              "buttonText": "Order a cake",
+              "buttonLink": "#visit"
+            },
+            "styles": {
+              "background": "brand"
+            },
+            "visible": true,
+            "order": 3
+          },
+          {
+            "id": "sec_bakery_visit",
+            "component": "contact",
+            "props": {
+              "title": "Visit the bakery",
+              "description": "Tue–Sat 7am–3pm · Sun 8am–1pm. Pre-orders by phone or email until 6pm the day before.",
+              "phone": "(555) 015-3120",
+              "email": "orders@goldencrumb.example",
+              "address": "9 Mill Street, Springfield"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_bakery_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Golden Crumb Bakery"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          }
+        ]
+      }
+    ]
+  }
+}

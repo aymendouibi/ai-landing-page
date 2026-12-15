@@ -125,11 +125,10 @@ class AiCreationController extends GetxController {
       final res = await ApiClient.generateWebsite(
         prompt: enrichedPrompt.toString(),
         projectId: projects.first.id,
-        industry: selectedStyle.value == AiCreationStyle.bold
-            ? 'Technology'
-            : selectedStyle.value == AiCreationStyle.soft
-            ? 'Beauty & Wellness'
-            : 'SaaS',
+        // The business type is worked out from the description; the style
+        // only steers which template design is picked.
+        style: selectedStyle.value.name,
+        language: selectedLanguage.value,
       );
 
       final website = res['website'] as Map<String, dynamic>?;
@@ -157,8 +156,8 @@ class AiCreationController extends GetxController {
       } catch (_) {}
 
       await SessionManager.recordRecentWebsite(websiteId);
-      AdService.instance.showVideoAd(adTag: 'ai_website_created');
-      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': websiteId});
+      AdService.instance.deferVideoAd(adTag: 'ai_website_created');
+      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': websiteId, 'justCreated': true});
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {
         SubscriptionView.open();
