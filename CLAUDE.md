@@ -32,6 +32,7 @@ Backend tests use SQLite in memory; migrations seed the curated templates, so te
 - **Editor opens in portrait**; landscape is opt-in via the rotate button and remembered (`SessionManager.editorPrefersLandscape`). The iOS log line "None of the requested orientations…" is harmless.
 - **Leaving the editor goes through `EditorController.requestExit`**: an unpublished site gets a "not live yet / publish now" prompt. After AI generation the editor gets `justCreated: true` and shows a welcome card instead of the showcase tour.
 - **Old template copy contains `<br>`** in headlines. It is converted to line breaks at render time (renderer `normalizeLineBreaks`, PHP compiler, app editor fields), not in the data.
+- **Payments never trust the app.** Premium comes only from a Stripe PaymentIntent the backend fetches from Stripe (`BillingService::activateFromPaymentIntent`: succeeded, right amount, this user, not reused), a signed Stripe webhook, an authorized RevenueCat webhook, or RevenueCat's REST API (`/billing/revenuecat/sync`). Stripe payments are one-off prepaid months/years; `Subscription::currentlyActive()` enforces `current_period_end`. Mocks only run in `local`/`testing` with no Stripe key.
 - **Mobile dart defines:** `USE_LOCAL_BACKEND`, `API_BASE_URL`, `USE_LOCAL_RENDERER`, `RENDERER_URL`. Without them the app talks to production.
 - `backend/CLAUDE.md` / `AGENTS.md` contain generic Laravel Boost install boilerplate; Boost is not installed in this project.
 

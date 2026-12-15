@@ -21,7 +21,7 @@ class SubscriptionEntitlementService
     public function getUserPlan(User $user): SubscriptionPlan
     {
         $activeSub = $user->subscription()
-            ->where('status', SubscriptionStatus::Active)
+            ->currentlyActive()
             ->with('plan')
             ->first();
 
@@ -247,7 +247,7 @@ class SubscriptionEntitlementService
         $limits = $plan->limits ?? [];
 
         $activeSub = $user->subscription()
-            ->where('status', SubscriptionStatus::Active)
+            ->currentlyActive()
             ->first();
 
         $subData = null;

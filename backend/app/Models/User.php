@@ -102,7 +102,7 @@ class User extends Authenticatable implements MustVerifyEmail
     public function getActiveSubscription(): ?Subscription
     {
         return $this->subscription()
-            ->where('status', SubscriptionStatus::Active)
+            ->currentlyActive()
             ->first();
     }
 

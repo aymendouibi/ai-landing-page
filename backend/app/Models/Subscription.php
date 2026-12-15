@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\BillingProvider;
 use App\Enums\SubscriptionStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,17 @@ class Subscription extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(SubscriptionPlan::class, 'plan_id');
+    }
+
+    /**
+     * Active and not past its paid-for period. A null period end means no end
+     * (lifetime or a manual grant).
+     */
+    public function scopeCurrentlyActive(Builder $query): Builder
+    {
+        return $query->where('status', SubscriptionStatus::Active)
+            ->where(fn (Builder $q) => $q->whereNull('current_period_end')
+                ->orWhere('current_period_end', '>', now()));
     }
 
     public function isActive(): bool

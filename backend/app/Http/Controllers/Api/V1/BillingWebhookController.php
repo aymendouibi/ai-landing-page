@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppErrorLog;
 use App\Services\Billing\BillingService;
-use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class BillingWebhookController extends Controller
 {
@@ -16,55 +17,65 @@ class BillingWebhookController extends Controller
     ) {}
 
     /**
-     * Handle incoming Stripe webhook notifications.
+     * Handle incoming Stripe webhook notifications. Only events signed with
+     * STRIPE_WEBHOOK_SECRET are accepted.
      */
     public function stripe(Request $request): JsonResponse
     {
-        $payload = $request->all();
-        $signature = $request->header('Stripe-Signature');
+        $secret = config('services.stripe.webhook_secret');
+        if (empty($secret)) {
+            Log::error('Stripe webhook received but STRIPE_WEBHOOK_SECRET is not set.');
 
-        try {
-            $result = $this->billingService->handleStripeWebhook($payload);
-            return response()->json($result);
-        } catch (Exception $e) {
-            Log::error('Stripe webhook processing error: ' . $e->getMessage(), ['payload' => $payload]);
-            \App\Models\AppErrorLog::logPaymentError(
-                'Stripe webhook processing exception: ' . $e->getMessage(),
-                ['payload' => $payload],
-                null,
-                $e
-            );
-            return response()->json(['error' => $e->getMessage()], 400);
+            return response()->json(['error' => 'Webhook not configured'], 503);
         }
+
+        $payload = $request->getContent();
+        if (!$this->billingService->verifyStripeSignature($payload, $request->header('Stripe-Signature'), $secret)) {
+            return response()->json(['error' => 'Invalid signature'], 400);
+        }
+
+        $event = json_decode($payload, true);
+        if (!is_array($event)) {
+            return response()->json(['error' => 'Invalid payload'], 400);
+        }
+
+        return $this->process('Stripe', $event, fn () => $this->billingService->handleStripeWebhook($event));
     }
 
     /**
-     * Handle incoming RevenueCat webhook notifications.
+     * Handle incoming RevenueCat webhook notifications. The Authorization header
+     * must equal REVENUECAT_WEBHOOK_AUTHORIZATION.
      */
     public function revenuecat(Request $request): JsonResponse
     {
-        $expectedAuth = config('services.revenuecat.webhook_authorization');
-        $authHeader = $request->header('Authorization');
+        $expectedAuth = (string) config('services.revenuecat.webhook_authorization');
+        if ($expectedAuth === '') {
+            Log::error('RevenueCat webhook received but REVENUECAT_WEBHOOK_AUTHORIZATION is not set.');
 
-        if (!empty($expectedAuth) && $authHeader !== $expectedAuth) {
+            return response()->json(['error' => 'Webhook not configured'], 503);
+        }
+
+        if (!hash_equals($expectedAuth, (string) $request->header('Authorization'))) {
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
         $payload = $request->all();
 
+        return $this->process('RevenueCat', $payload['event'] ?? $payload, fn () => $this->billingService->handleRevenueCatWebhook($payload));
+    }
+
+    protected function process(string $provider, array $event, callable $handler): JsonResponse
+    {
         try {
-            $result = $this->billingService->handleRevenueCatWebhook($payload);
-            return response()->json($result);
-        } catch (Exception $e) {
-            Log::error('RevenueCat webhook processing error: ' . $e->getMessage(), ['payload' => $payload]);
-            \App\Models\AppErrorLog::logPaymentError(
-                'RevenueCat webhook processing exception: ' . $e->getMessage(),
-                ['payload' => $payload],
-                null,
-                $e
-            );
-            return response()->json(['error' => $e->getMessage()], 400);
+            return response()->json($handler());
+        } catch (Throwable $e) {
+            // Only identifiers are logged: payloads carry customer details.
+            $context = ['event_id' => $event['id'] ?? null, 'event_type' => $event['type'] ?? null];
+            Log::error("{$provider} webhook processing error: " . $e->getMessage(), $context);
+            AppErrorLog::logPaymentError("{$provider} webhook processing exception: " . $e->getMessage(), $context, null, $e);
+
+            // 500 makes the provider retry later.
+            return response()->json(['error' => 'Webhook processing failed'], 500);
         }
     }
 }
-
