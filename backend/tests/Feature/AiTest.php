@@ -296,5 +296,57 @@ class AiTest extends TestCase
             ->assertJsonPath('operations_applied', 1)
             ->assertJsonPath('document.pages.0.sections.0.props.headline', 'Super Fresh Coffee');
     }
+
+    public function test_ai_edit_keeps_base64_images_out_of_the_prompt(): void
+    {
+        $image = 'data:image/jpeg;base64,' . str_repeat('A', 50000);
+        $sentPrompt = '';
+
+        $mockClient = Mockery::mock(OpenRouterClient::class);
+        $mockClient->shouldReceive('chatCompletion')
+            ->once()
+            ->andReturnUsing(function (array $messages) use (&$sentPrompt) {
+                $sentPrompt = json_encode($messages);
+
+                return [
+                    // The model copies the token back into the section it rewrites.
+                    'content' => json_encode([
+                        'operations' => [[
+                            'type' => 'update_component',
+                            'section_id' => 'sec_hero',
+                            'props' => ['headline' => 'New', 'image' => ['src' => 'inline-image-0']],
+                        ]],
+                        'summary' => 'Changed headline',
+                    ]),
+                    'model_used' => 'test:free',
+                    'tokens_input' => 1,
+                    'tokens_output' => 1,
+                    'cost' => 0.0,
+                ];
+            });
+        $this->app->instance(OpenRouterClient::class, $mockClient);
+
+        $response = $this->postJson('/api/v1/ai/edit', [
+            'instruction' => 'Change the headline',
+            'document' => [
+                'schema_version' => 1,
+                'site' => ['name' => 'Demo'],
+                'pages' => [[
+                    'id' => 'page_home',
+                    'sections' => [[
+                        'id' => 'sec_hero',
+                        'component' => 'hero',
+                        'props' => ['headline' => 'Old', 'image' => ['src' => $image]],
+                    ]],
+                ]],
+            ],
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('document.pages.0.sections.0.props.headline', 'New')
+            ->assertJsonPath('document.pages.0.sections.0.props.image.src', $image);
+        $this->assertStringNotContainsString('base64', $sentPrompt);
+        $this->assertStringContainsString('inline-image-0', $sentPrompt);
+    }
 }
 

@@ -186,6 +186,25 @@ class TemplateFirstGenerationTest extends TestCase
         $this->assertSame(0, Website::count());
     }
 
+    public function test_the_template_phone_and_email_never_reach_the_new_site(): void
+    {
+        $doc = $this->templateDocument('Solstice', '#000000');
+        $doc['pages'][0]['sections'][] = ['id' => 'sec_visit', 'component' => 'visit', 'props' => [
+            'phone' => '(503) 555-0192',
+            'email' => 'hello@solstice.test',
+        ]];
+        $extractor = new TemplateCopyExtractor();
+        $visit = fn (string $prompt) => collect($extractor->replaceContactDetails($doc, $prompt)['pages'][0]['sections'])
+            ->firstWhere('id', 'sec_visit')['props'];
+
+        $this->assertSame(['phone' => '', 'email' => ''], $visit('A bakery open since 2016 - 2020 was hard'));
+        $this->assertSame(
+            ['phone' => '+213 555 12 34 56', 'email' => 'bonjour@levain.dz'],
+            $visit('Call +213 555 12 34 56 or write to bonjour@levain.dz.')
+        );
+        $this->assertSame('0555123456', $visit('Appelez le 0555123456')['phone']);
+    }
+
     public function test_extractor_skips_media_links_and_styling(): void
     {
         $doc = $this->templateDocument('Solstice', '#000000');

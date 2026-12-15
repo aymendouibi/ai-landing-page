@@ -26,6 +26,10 @@ export function generateCssVariables(theme?: ThemeConfig): Record<string, string
     '--radius-md': t.spacing?.borderRadius?.medium || '0.75rem',
     '--radius-lg': t.spacing?.borderRadius?.large || '1rem',
     '--radius-full': t.spacing?.borderRadius?.full || '9999px',
+
+    // typography.headingCase: 'upper' gives bold, poster-style headings.
+    '--heading-transform': t.typography?.headingCase === 'upper' ? 'uppercase' : 'none',
+    '--heading-tracking': t.typography?.headingCase === 'upper' ? '0.02em' : 'normal',
   };
 
   return vars;

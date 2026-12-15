@@ -24,7 +24,7 @@ class TemplateCopyExtractor
      * @param array<string, mixed> $document
      * @return array<int, array{path: array<int, string|int>, where: string, text: string}>
      */
-    public function extract(array $document): array
+    public function extract(array $document, bool $includeHidden = false): array
     {
         $entries = [];
 
@@ -40,7 +40,7 @@ class TemplateCopyExtractor
 
             foreach (($page['sections'] ?? []) as $s => $section) {
                 $component = (string) ($section['component'] ?? 'section');
-                if (in_array($component, self::HIDDEN_COMPONENTS, true)) {
+                if (!$includeHidden && in_array($component, self::HIDDEN_COMPONENTS, true)) {
                     continue;
                 }
                 $this->walkProps(
@@ -113,6 +113,55 @@ class TemplateCopyExtractor
         }
 
         return $document;
+    }
+
+    /**
+     * Swap the template business's phone number and email for the ones the
+     * owner typed, or leave them empty (hidden on the page) for the owner to
+     * fill in. A number has no letters, so it is never sent to the AI.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    public function replaceContactDetails(array $document, string $userPrompt): array
+    {
+        $email = preg_match('/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+/u', $userPrompt, $m) ? $m[0] : '';
+        $phone = $this->findPhone($userPrompt);
+
+        $walk = function (array &$node) use (&$walk, $email, $phone) {
+            foreach ($node as $key => &$value) {
+                if (is_array($value)) {
+                    $walk($value);
+                } elseif (is_string($value) && in_array($key, ['phone', 'whatsapp'], true)) {
+                    $value = $phone;
+                } elseif (is_string($value) && $key === 'email') {
+                    $value = $email;
+                }
+            }
+        };
+
+        foreach (['navigation', 'pages'] as $root) {
+            if (isset($document[$root]) && is_array($document[$root])) {
+                $walk($document[$root]);
+            }
+        }
+
+        return $document;
+    }
+
+    protected function findPhone(string $text): string
+    {
+        preg_match_all('/(?<![\w+])[+(]?\d[\d ().-]{6,}\d(?!\w)/', $text, $matches);
+
+        foreach ($matches[0] as $candidate) {
+            $digits = strlen(preg_replace('/\D/', '', $candidate));
+            // Short runs only count when they look dialled, so "2016 - 2020" is not a number.
+            if ($digits <= 15 && ($digits >= 9 || ($digits === 8 && preg_match('/^[+(0]/', $candidate)))) {
+                return $candidate;
+            }
+        }
+
+        return '';
     }
 
     /**

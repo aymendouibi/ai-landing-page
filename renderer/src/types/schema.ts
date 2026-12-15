@@ -42,6 +42,8 @@ export interface TypographyScale {
 export interface TypographyConfig {
   headingFamily: string;
   bodyFamily: string;
+  /** 'upper' renders headings in capitals. */
+  headingCase?: 'normal' | 'upper';
   scale?: {
     h1?: TypographyScale;
     h2?: TypographyScale;
@@ -74,6 +76,10 @@ export interface ThemeConfig {
   colors: ColorPalette;
   typography: TypographyConfig;
   spacing?: SpacingConfig;
+  style?: {
+    cards?: 'shadow' | 'outline' | 'flat' | 'none';
+    align?: 'center' | 'left';
+  };
   buttons?: {
     primary?: ButtonStyle;
     secondary?: ButtonStyle;
@@ -152,7 +158,7 @@ export interface NavigationConfig {
     alt?: string;
   };
   items: NavItem[];
-  style?: 'transparent' | 'solid' | 'minimal';
+  style?: 'transparent' | 'solid' | 'minimal' | 'centered' | 'brand' | 'dark';
 }
 
 export interface WebsiteDocument {

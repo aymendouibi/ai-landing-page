@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import { Star } from 'lucide-react';
 import { getSectionStyleProps, getHeadlineStyle } from '../styles/sectionStyles';
 
@@ -21,7 +22,8 @@ interface TestimonialsProps {
 
 export const Testimonials: React.FC<TestimonialsProps> = ({ props, styles = {} }) => {
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const items = props.items || [];
 
   return (

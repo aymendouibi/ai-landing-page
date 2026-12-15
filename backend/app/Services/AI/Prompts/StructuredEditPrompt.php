@@ -41,6 +41,7 @@ CRITICAL RULES:
   * "colors.accent": accent hex (e.g. for pink: "#F472B6", for dark: "#EA580C", for green: "#22C55E", for blue: "#38BDF8")
   * "colors.text.primary": primary text hex (e.g. "#831843" for pink light bg, or "#F5F5F4" for dark bg)
   * "colors.text.secondary": secondary text hex
+- Never invent a phone number, email or address. Use the ones in the instruction or the document, otherwise use "". The values in the schemas above are not real.
 - Never output arbitrary HTML or JavaScript.
 - Respond with pure JSON only:
 {

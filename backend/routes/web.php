@@ -26,6 +26,9 @@ Route::get('/', function () {
         if (file_exists($editorHtml)) {
             return response()->file($editorHtml, [
                 'Content-Type' => 'text/html; charset=UTF-8',
+                // The page names hashed asset files that change on every
+                // renderer build; a cached copy would load deleted files.
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
             ]);
         }
     }
@@ -38,6 +41,7 @@ Route::get('/canvas', function () {
     if (file_exists($editorHtml)) {
         return response()->file($editorHtml, [
             'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
     }
     abort(404, 'Editor canvas not found');

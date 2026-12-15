@@ -13,11 +13,22 @@ class EditorBottomPanel extends StatelessWidget {
 
   const EditorBottomPanel({super.key, required this.controller});
 
+  /// Height of the panel without the keyboard. Kept under half the screen so
+  /// the site being edited stays visible above it.
+  static double restingHeight(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    return (screenHeight * 0.46).clamp(320.0, 420.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final screenHeight = MediaQuery.of(context).size.height;
-    final panelHeight = (500.0 + bottomInset).clamp(500.0, screenHeight * 0.85);
+    final resting = restingHeight(context);
+    final panelHeight = (resting + bottomInset).clamp(
+      resting,
+      screenHeight * 0.85,
+    );
 
     return Container(
       height: panelHeight,
@@ -67,7 +78,10 @@ class EditorLandscapeSidePanel extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.surfaceOf(context),
                 border: Border(
-                  left: BorderSide(color: AppColors.borderSubtleOf(context), width: 1),
+                  left: BorderSide(
+                    color: AppColors.borderSubtleOf(context),
+                    width: 1,
+                  ),
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -79,7 +93,10 @@ class EditorLandscapeSidePanel extends StatelessWidget {
                   ),
                 ],
               ),
-              child: EditorPanelContent(controller: controller, isLandscape: true),
+              child: EditorPanelContent(
+                controller: controller,
+                isLandscape: true,
+              ),
             ),
           ),
         ),
@@ -118,7 +135,7 @@ class EditorPanelContent extends StatelessWidget {
         else
           const SizedBox(height: 10),
 
-        // Tabs row: [ Add | Edit | Layers | Design ] and (✕)
+        // Tabs row: [ Edit | Sections | Style ] and (✕)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
@@ -134,10 +151,21 @@ class EditorPanelContent extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      EditorTabItem(controller: controller, index: 0, title: 'tab_add'.tr),
-                      EditorTabItem(controller: controller, index: 1, title: 'tab_edit'.tr),
-                      EditorTabItem(controller: controller, index: 2, title: 'tab_layers'.tr),
-                      EditorTabItem(controller: controller, index: 3, title: 'tab_design'.tr),
+                      EditorTabItem(
+                        controller: controller,
+                        index: 1,
+                        title: 'tab_edit'.tr,
+                      ),
+                      EditorTabItem(
+                        controller: controller,
+                        index: 2,
+                        title: 'tab_sections'.tr,
+                      ),
+                      EditorTabItem(
+                        controller: controller,
+                        index: 3,
+                        title: 'tab_style'.tr,
+                      ),
                     ],
                   ),
                 ),
@@ -209,14 +237,18 @@ class EditorTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: Obx(() {
-        final isSelected = controller.selectedTab.value == index;
+        // "Add" (0) is reached from Sections, so Sections stays highlighted.
+        final current = controller.selectedTab.value;
+        final isSelected = (current == 0 ? 2 : current) == index;
 
         return InkWell(
           onTap: () => controller.selectedTab.value = index,
           borderRadius: BorderRadius.circular(8),
           child: Container(
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.surfaceOf(context) : Colors.transparent,
+              color: isSelected
+                  ? AppColors.surfaceOf(context)
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(8),
               boxShadow: isSelected
                   ? [

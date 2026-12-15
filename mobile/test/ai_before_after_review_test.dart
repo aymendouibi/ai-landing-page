@@ -135,17 +135,16 @@ void main() {
       expect(controller.stashedOriginalDoc.value, isNull);
     });
 
-    test('tryAnotherAiVersion cycles through variations and updates diffs', () async {
-      await controller.submitAiPrompt('Switch palette');
-      expect(controller.aiVariationIndex.value, equals(0));
+    test('tryAnotherAiVersion asks the AI again from the original', () async {
+      await controller.submitAiPrompt('Switch to Espresso');
+      await controller.tryAnotherAiVersion();
 
-      controller.tryAnotherAiVersion();
       expect(controller.aiVariationIndex.value, equals(1));
-      expect(controller.selectedColorPreset.value, equals('Matcha'));
-
-      controller.tryAnotherAiVersion();
-      expect(controller.aiVariationIndex.value, equals(2));
-      expect(controller.selectedColorPreset.value, equals('Riviera'));
+      expect(controller.selectedColorPreset.value, equals('Espresso'));
+      expect(
+        controller.stashedOriginalDoc.value!['site']['theme']['colors']['background'],
+        equals('#FAF6F0'),
+      );
     });
 
     testWidgets('AskAiReviewSheet renders Before/After toggle, diffs, Discard, and Apply buttons',

@@ -6,6 +6,7 @@ import '../editor_controller.dart';
 import 'editor_add_tab.dart';
 import 'editor_icon_helper.dart';
 import 'image_preview.dart';
+import 'section_names.dart';
 
 class _EditTheme {
   static Color cardBg(BuildContext context) => AppColors.isDark(context)
@@ -116,7 +117,8 @@ class EditorEditTab extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Section Header & Actions (Move Up, Move Down, Duplicate, Delete)
+            // Which section is being edited, with its move, duplicate and
+            // delete actions, sits on one compact row above the fields.
             _SectionHeaderAndActionsCard(
               controller: controller,
               sectionId: secId,
@@ -124,14 +126,7 @@ class EditorEditTab extends StatelessWidget {
               isNav: isNav,
               isFooter: isFooter,
             ),
-
-            const SizedBox(height: 12),
-
-            // Wix Section Style & Layout Toolbar (For all sections except Navigation)
-            if (!isNav) ...[
-              _WixSectionStyleToolbar(controller: controller),
-              const SizedBox(height: 14),
-            ],
+            const SizedBox(height: 14),
 
             // Section Specific Specialized Editors
             if (isNav) ...[
@@ -211,8 +206,6 @@ class EditorEditTab extends StatelessWidget {
                 label: 'editor_hero_headline'.tr,
               ),
               const SizedBox(height: 14),
-              _SectionHeadlineSizeSelector(controller: controller),
-              const SizedBox(height: 14),
               _SectionSubheadlineField(
                 controller: controller,
                 label: 'editor_hero_subheadline'.tr,
@@ -262,10 +255,10 @@ class EditorEditTab extends StatelessWidget {
               ],
             ],
 
-            // Collapsible Advanced JSON Properties
-            if (!isNav && !isFooter) ...[
+            // Layout and colours stay out of the way until asked for.
+            if (!isNav) ...[
               const SizedBox(height: 18),
-              _AdvancedPropsDisclosure(controller: controller),
+              _AppearanceDisclosure(controller: controller, isHero: isHero),
             ],
 
             const SizedBox(height: 24),
@@ -327,122 +320,59 @@ class _SectionHeaderAndActionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = controller.selectedElementContext.value.isNotEmpty
-        ? controller.selectedElementContext.value
-        : (compName.capitalizeFirst ?? 'Section');
+    // The controller's context strings are English ("Heading in Hero");
+    // show the section's translated name instead.
+    final title = isNav || isFooter
+        ? sectionDisplayName(isNav ? 'navigation' : 'footer')
+        : sectionDisplayName(compName);
     final icon = _iconForComp(compName);
     final canReorderOrDelete = !isNav && !isFooter;
+    final accent = AppColors.isDark(context)
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _EditTheme.cardBg(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _EditTheme.cardBorder(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: const Color(
-                    0xFF2563EB,
-                  ).withValues(alpha: AppColors.isDark(context) ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  size: 16,
-                  color: AppColors.isDark(context)
-                      ? const Color(0xFF60A5FA)
-                      : const Color(0xFF2563EB),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.inkOf(context),
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(
-                    0xFF2563EB,
-                  ).withValues(alpha: AppColors.isDark(context) ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  compName.toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.isDark(context)
-                        ? const Color(0xFF60A5FA)
-                        : const Color(0xFF2563EB),
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          if (canReorderOrDelete) ...[
-            const SizedBox(height: 10),
-            Divider(height: 1, color: _EditTheme.divider(context)),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              alignment: WrapAlignment.start,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _SectionHeaderActionButton(
-                  icon: LucideIcons.chevronUp,
-                  label: 'editor_move_up'.tr,
-                  onTap: () => controller.moveSection(sectionId, 'up'),
-                ),
-                _SectionHeaderActionButton(
-                  icon: LucideIcons.chevronDown,
-                  label: 'editor_move_down'.tr,
-                  onTap: () => controller.moveSection(sectionId, 'down'),
-                ),
-                _SectionHeaderActionButton(
-                  icon: LucideIcons.copy,
-                  label: 'editor_duplicate'.tr,
-                  onTap: () => controller.duplicateSection(sectionId),
-                ),
-                _SectionHeaderActionButton(
-                  icon: LucideIcons.trash2,
-                  label: 'editor_delete'.tr,
-                  isDestructive: true,
-                  onTap: () => _confirmDeleteSection(
-                    context,
-                    controller,
-                    sectionId,
-                    compName,
-                  ),
-                ),
-              ],
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: accent),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.inkOf(context),
+              letterSpacing: -0.2,
             ),
-          ],
+          ),
+        ),
+        if (canReorderOrDelete) ...[
+          _SectionHeaderActionButton(
+            icon: LucideIcons.chevronUp,
+            label: 'editor_move_up'.tr,
+            onTap: () => controller.moveSection(sectionId, 'up'),
+          ),
+          _SectionHeaderActionButton(
+            icon: LucideIcons.chevronDown,
+            label: 'editor_move_down'.tr,
+            onTap: () => controller.moveSection(sectionId, 'down'),
+          ),
+          _SectionHeaderActionButton(
+            icon: LucideIcons.copy,
+            label: 'editor_duplicate'.tr,
+            onTap: () => controller.duplicateSection(sectionId),
+          ),
+          _SectionHeaderActionButton(
+            icon: LucideIcons.trash2,
+            label: 'editor_delete'.tr,
+            isDestructive: true,
+            onTap: () =>
+                _confirmDeleteSection(context, controller, sectionId, compName),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -462,43 +392,24 @@ class _SectionHeaderActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dangerColor = const Color(0xFFEF4444);
-    final isDark = AppColors.isDark(context);
-
-    final bg = isDestructive
-        ? dangerColor.withValues(alpha: isDark ? 0.18 : 0.1)
-        : _EditTheme.chipBg(context);
-    final border = isDestructive
-        ? dangerColor.withValues(alpha: isDark ? 0.35 : 0.25)
-        : _EditTheme.chipBorder(context);
-    final fg = isDestructive ? dangerColor : AppColors.inkOf(context);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 12, color: fg),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
+    final fg = isDestructive
+        ? const Color(0xFFEF4444)
+        : AppColors.inkOf(context);
+    // Icon-only to keep the header on one line; the label is the tooltip
+    // and the screen-reader name.
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 18, color: fg),
           ),
         ),
       ),
@@ -628,12 +539,9 @@ class _SectionTitleAndSubtitleEditor extends StatelessWidget {
 
 class _SectionHeadlineField extends StatelessWidget {
   final EditorController controller;
-  final String label;
+  final String? label;
 
-  const _SectionHeadlineField({
-    required this.controller,
-    this.label = 'Heading / Title',
-  });
+  const _SectionHeadlineField({required this.controller, this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -641,7 +549,7 @@ class _SectionHeadlineField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          label ?? 'editor_title_section'.tr,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -729,11 +637,11 @@ class _SectionHeadlineSizeSelector extends StatelessWidget {
 
 class _SectionSubheadlineField extends StatelessWidget {
   final EditorController controller;
-  final String label;
+  final String? label;
 
   const _SectionSubheadlineField({
     required this.controller,
-    this.label = 'Subtitle / Description',
+    this.label,
   });
 
   @override
@@ -742,7 +650,7 @@ class _SectionSubheadlineField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          label ?? 'editor_section_subtitle'.tr,
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -820,71 +728,83 @@ class _SectionImageCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: ImagePreview(
-                      url: controller.selectedImageUrl,
-                      width: 38,
-                      height: 38,
-                      fit: BoxFit.cover,
+              GestureDetector(
+                onTap: controller.openReplaceImageView,
+                behavior: HitTestBehavior.opaque,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ImagePreview(
+                        url: controller.selectedImageUrl,
+                        width: 38,
+                        height: 38,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          controller.selectedImageFilename,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            controller.selectedImageFilename,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.inkOf(context),
+                            ),
+                          ),
+                          Text(
+                            'editor_tap_edit_upload'.tr,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.inkMutedOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => controller.openReplaceImageView(),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _EditTheme.chipBg(context),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _EditTheme.chipBorder(context),
+                          ),
+                        ),
+                        child: Text(
+                          'common_replace'.tr,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: AppColors.inkOf(context),
                           ),
                         ),
-                        Text(
-                          'editor_tap_edit_upload'.tr,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.inkMutedOf(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => controller.openReplaceImageView(),
-                    behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _EditTheme.chipBg(context),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _EditTheme.chipBorder(context),
-                        ),
-                      ),
-                      child: Text(
-                        'common_replace'.tr,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.inkOf(context),
-                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 10),
-              QuickImageStrip(controller: controller),
+              // Recent uploads give a one-tap swap. With none yet the strip
+              // would only repeat "Replace", so it stays hidden.
+              Obx(
+                () => controller.uploadedImages.isEmpty
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: QuickImageStrip(controller: controller),
+                      ),
+              ),
             ],
           ),
         ),
@@ -893,10 +813,11 @@ class _SectionImageCard extends StatelessWidget {
   }
 }
 
-class _AdvancedPropsDisclosure extends StatelessWidget {
+class _AppearanceDisclosure extends StatelessWidget {
   final EditorController controller;
+  final bool isHero;
 
-  const _AdvancedPropsDisclosure({required this.controller});
+  const _AppearanceDisclosure({required this.controller, required this.isHero});
 
   @override
   Widget build(BuildContext context) {
@@ -909,18 +830,18 @@ class _AdvancedPropsDisclosure extends StatelessWidget {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
           leading: Icon(
-            LucideIcons.code2,
+            LucideIcons.slidersHorizontal,
             size: 16,
             color: AppColors.inkMutedOf(context),
           ),
           title: Text(
-            'editor_advanced_properties'.tr,
+            'editor_appearance'.tr,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: AppColors.inkMutedOf(context),
+              color: AppColors.inkOf(context),
             ),
           ),
           childrenPadding: const EdgeInsets.only(
@@ -928,7 +849,13 @@ class _AdvancedPropsDisclosure extends StatelessWidget {
             right: 12,
             bottom: 12,
           ),
-          children: [_UniversalWixPropsInspector(controller: controller)],
+          children: [
+            if (isHero) ...[
+              _SectionHeadlineSizeSelector(controller: controller),
+              const SizedBox(height: 14),
+            ],
+            _WixSectionStyleToolbar(controller: controller),
+          ],
         ),
       ),
     );
@@ -941,7 +868,7 @@ void _confirmDeleteSection(
   String sectionId,
   String compName,
 ) {
-  final label = compName.capitalizeFirst ?? 'Section';
+  final label = sectionDisplayName(compName);
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -1699,184 +1626,196 @@ class _CtaEditorCard extends StatelessWidget {
             onChanged: (val) => controller.updateCtaProperty('ctaText', val),
           ),
 
-          const SizedBox(height: 10),
-
-          // Action / Destination Link
-          Text(
-            'editor_btn_destination'.tr,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.inkMutedOf(context),
-            ),
-          ),
-          const SizedBox(height: 5),
-          TextField(
-            controller: controller.ctaLinkController,
-            style: TextStyle(fontSize: 13, color: AppColors.inkOf(context)),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: '#features, https://..., tel:, mailto:',
-              hintStyle: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.inkMutedOf(context),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 9,
-              ),
-              filled: true,
-              fillColor: _EditTheme.fieldBg(context),
-              prefixIcon: Icon(
-                LucideIcons.link,
-                size: 14,
-                color: AppColors.inkMutedOf(context),
-              ),
-              prefixIconConstraints: const BoxConstraints(
-                minWidth: 30,
-                minHeight: 30,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: _EditTheme.fieldBorder(context)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(
-                  color: Color(0xFF2563EB),
-                  width: 1.5,
-                ),
-              ),
-            ),
-            onChanged: (val) => controller.updateCtaProperty('ctaLink', val),
-          ),
-
-          const SizedBox(height: 8),
-
-          // Quick presets chips
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
+          _MoreOptions(
             children: [
-              _buildPresetChip(context, '# Section', () {
-                controller.ctaLinkController.text = '#features';
-                controller.updateCtaProperty('ctaLink', '#features');
-              }),
-              _buildPresetChip(context, 'Web URL', () {
-                controller.ctaLinkController.text = 'https://';
-                controller.updateCtaProperty('ctaLink', 'https://');
-              }),
-              _buildPresetChip(context, 'Email', () {
-                controller.ctaLinkController.text = 'mailto:hello@example.com';
-                controller.updateCtaProperty(
-                  'ctaLink',
-                  'mailto:hello@example.com',
-                );
-              }),
-              _buildPresetChip(context, 'Phone', () {
-                controller.ctaLinkController.text = 'tel:+15551234567';
-                controller.updateCtaProperty('ctaLink', 'tel:+15551234567');
-              }),
-            ],
-          ),
+              const SizedBox(height: 4),
 
-          // Secondary CTA (if Hero or configured)
-          if (controller.selectedSectionType.value == 'hero' ||
-              controller.secondaryCtaTextController.text.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Divider(color: _EditTheme.divider(context), height: 1),
-            const SizedBox(height: 10),
-            Text(
-              'editor_secondary_btn'.tr,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.inkOf(context),
+              // Action / Destination Link
+              Text(
+                'editor_btn_destination'.tr,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.inkMutedOf(context),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: controller.secondaryCtaTextController,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkOf(context),
+              const SizedBox(height: 5),
+              TextField(
+                controller: controller.ctaLinkController,
+                style: TextStyle(fontSize: 13, color: AppColors.inkOf(context)),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: '#features, https://..., tel:, mailto:',
+                  hintStyle: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkMutedOf(context),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  filled: true,
+                  fillColor: _EditTheme.fieldBg(context),
+                  prefixIcon: Icon(
+                    LucideIcons.link,
+                    size: 14,
+                    color: AppColors.inkMutedOf(context),
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 30,
+                    minHeight: 30,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: BorderSide(
+                      color: _EditTheme.fieldBorder(context),
                     ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_secondary_label'.tr,
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    borderSide: const BorderSide(
+                      color: Color(0xFF2563EB),
+                      width: 1.5,
                     ),
-                    onChanged: (val) =>
-                        controller.updateCtaProperty('secondaryCtaText', val),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: controller.secondaryCtaLinkController,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkOf(context),
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_secondary_link'.tr,
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) =>
-                        controller.updateCtaProperty('secondaryCtaLink', val),
+                onChanged: (val) =>
+                    controller.updateCtaProperty('ctaLink', val),
+              ),
+
+              const SizedBox(height: 8),
+
+              // Quick presets chips
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  _buildPresetChip(context, '# Section', () {
+                    controller.ctaLinkController.text = '#features';
+                    controller.updateCtaProperty('ctaLink', '#features');
+                  }),
+                  _buildPresetChip(context, 'Web URL', () {
+                    controller.ctaLinkController.text = 'https://';
+                    controller.updateCtaProperty('ctaLink', 'https://');
+                  }),
+                  _buildPresetChip(context, 'Email', () {
+                    controller.ctaLinkController.text =
+                        'mailto:hello@example.com';
+                    controller.updateCtaProperty(
+                      'ctaLink',
+                      'mailto:hello@example.com',
+                    );
+                  }),
+                  _buildPresetChip(context, 'Phone', () {
+                    controller.ctaLinkController.text = 'tel:+15551234567';
+                    controller.updateCtaProperty('ctaLink', 'tel:+15551234567');
+                  }),
+                ],
+              ),
+
+              // Secondary CTA (if Hero or configured)
+              if (controller.selectedSectionType.value == 'hero' ||
+                  controller.secondaryCtaTextController.text.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Divider(color: _EditTheme.divider(context), height: 1),
+                const SizedBox(height: 10),
+                Text(
+                  'editor_secondary_btn'.tr,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkOf(context),
                   ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: controller.secondaryCtaTextController,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.inkOf(context),
+                        ),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'editor_hint_secondary_label'.tr,
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkMutedOf(context),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          filled: true,
+                          fillColor: _EditTheme.fieldBg(context),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                              color: _EditTheme.fieldBorder(context),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF2563EB),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        onChanged: (val) => controller.updateCtaProperty(
+                          'secondaryCtaText',
+                          val,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: controller.secondaryCtaLinkController,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.inkOf(context),
+                        ),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'editor_hint_secondary_link'.tr,
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkMutedOf(context),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          filled: true,
+                          fillColor: _EditTheme.fieldBg(context),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(
+                              color: _EditTheme.fieldBorder(context),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(
+                              color: Color(0xFF2563EB),
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                        onChanged: (val) => controller.updateCtaProperty(
+                          'secondaryCtaLink',
+                          val,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
+            ],
+          ),
         ],
       ),
     );
@@ -1976,204 +1915,211 @@ class _TestimonialsEditorList extends StatelessWidget {
             final role = item['role'] ?? '';
             final rating = (item['rating'] as num?)?.toInt() ?? 5;
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'editor_testimonial_num'.trParams({'num': '${idx + 1}'}),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.inkMutedOf(context),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => controller.deleteTestimonial(idx),
-                        child: const Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Rating stars
-                  Row(
-                    children: List.generate(5, (starIdx) {
-                      final isFilled = starIdx < rating;
-                      return GestureDetector(
-                        onTap: () {
-                          final updated = Map<String, dynamic>.from(item);
-                          updated['rating'] = starIdx + 1;
-                          controller.updateTestimonial(idx, updated);
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Icon(
-                            LucideIcons.star,
-                            size: 16,
-                            color: isFilled
-                                ? const Color(0xFFF59E0B)
-                                : _EditTheme.chipBorder(context),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Quote
-                  TextField(
-                    controller: TextEditingController(text: quote)
-                      ..selection = TextSelection.collapsed(
-                        offset: quote.length,
-                      ),
-                    maxLines: 2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkOf(context),
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_quote'.tr,
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.all(8),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['quote'] = val;
-                      controller.updateTestimonial(idx, updated);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Author & Role
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: TextEditingController(text: author)
-                            ..selection = TextSelection.collapsed(
-                              offset: author.length,
-                            ),
+            return _CollapsibleItem(
+              title: author.toString().isNotEmpty
+                  ? author.toString()
+                  : quote.toString(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'editor_testimonial_num'.trParams({
+                            'num': '${idx + 1}',
+                          }),
                           style: TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkOf(context),
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_author'.tr,
-                            hintStyle: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 7,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['author'] = val;
-                            controller.updateTestimonial(idx, updated);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: TextEditingController(text: role)
-                            ..selection = TextSelection.collapsed(
-                              offset: role.length,
-                            ),
-                          style: TextStyle(
-                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.inkMutedOf(context),
                           ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_role'.tr,
-                            hintStyle: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 7,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
+                        ),
+                        GestureDetector(
+                          onTap: () => controller.deleteTestimonial(idx),
+                          child: const Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
                           ),
-                          onChanged: (val) {
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Rating stars
+                    Row(
+                      children: List.generate(5, (starIdx) {
+                        final isFilled = starIdx < rating;
+                        return GestureDetector(
+                          onTap: () {
                             final updated = Map<String, dynamic>.from(item);
-                            updated['role'] = val;
+                            updated['rating'] = starIdx + 1;
                             controller.updateTestimonial(idx, updated);
                           },
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(
+                              LucideIcons.star,
+                              size: 16,
+                              color: isFilled
+                                  ? const Color(0xFFF59E0B)
+                                  : _EditTheme.chipBorder(context),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Quote
+                    TextField(
+                      controller: TextEditingController(text: quote)
+                        ..selection = TextSelection.collapsed(
+                          offset: quote.length,
+                        ),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.inkOf(context),
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_quote'.tr,
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkMutedOf(context),
+                        ),
+                        contentPadding: const EdgeInsets.all(8),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['quote'] = val;
+                        controller.updateTestimonial(idx, updated);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Author & Role
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: TextEditingController(text: author)
+                              ..selection = TextSelection.collapsed(
+                                offset: author.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.inkOf(context),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_author'.tr,
+                              hintStyle: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 7,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['author'] = val;
+                              controller.updateTestimonial(idx, updated);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: TextEditingController(text: role)
+                              ..selection = TextSelection.collapsed(
+                                offset: role.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.inkMutedOf(context),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_role'.tr,
+                              hintStyle: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 7,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['role'] = val;
+                              controller.updateTestimonial(idx, updated);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -2558,7 +2504,11 @@ class _NavigationEditorCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.imagePlus, size: 13, color: Color(0xFF2563EB)),
+                      const Icon(
+                        LucideIcons.imagePlus,
+                        size: 13,
+                        color: Color(0xFF2563EB),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Upload Image',
@@ -2576,10 +2526,7 @@ class _NavigationEditorCard extends StatelessWidget {
             const SizedBox(height: 5),
             TextField(
               controller: controller.navLogoSrcController,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.inkOf(context),
-              ),
+              style: TextStyle(fontSize: 12, color: AppColors.inkOf(context)),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'https://... or uploaded image URL',
@@ -2627,7 +2574,11 @@ class _NavigationEditorCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.globe, size: 13, color: Color(0xFF10B981)),
+                      const Icon(
+                        LucideIcons.globe,
+                        size: 13,
+                        color: Color(0xFF10B981),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Upload Favicon',
@@ -2645,10 +2596,7 @@ class _NavigationEditorCard extends StatelessWidget {
             const SizedBox(height: 5),
             TextField(
               controller: controller.faviconController,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.inkOf(context),
-              ),
+              style: TextStyle(fontSize: 12, color: AppColors.inkOf(context)),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'https://.../favicon.png',
@@ -3144,270 +3092,284 @@ class _ProductsEditorList extends StatelessWidget {
             final btnText = item['buttonText'] ?? 'Get Started';
             final btnLink = item['buttonLink'] ?? '#';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'editor_item_num'.trParams({'num': '${idx + 1}'}),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.inkMutedOf(context),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => controller.deleteProduct(idx),
-                        child: const Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: TextField(
-                          controller: TextEditingController(text: name)
-                            ..selection = TextSelection.collapsed(
-                              offset: name.length,
-                            ),
+            return _CollapsibleItem(
+              title: price.toString().isNotEmpty
+                  ? '$name · $price'
+                  : name.toString(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'editor_item_num'.trParams({'num': '${idx + 1}'}),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.inkOf(context),
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_product_name'.tr,
-                            hintStyle: TextStyle(
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['name'] = val;
-                            controller.updateProduct(idx, updated);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 4,
-                        child: TextField(
-                          controller: TextEditingController(text: price)
-                            ..selection = TextSelection.collapsed(
-                              offset: price.length,
-                            ),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF2563EB),
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: '\$29.00',
-                            hintStyle: TextStyle(
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['price'] = val;
-                            controller.updateProduct(idx, updated);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  TextField(
-                    controller: TextEditingController(
-                      text: desc,
-                    )..selection = TextSelection.collapsed(offset: desc.length),
-                    maxLines: 2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkMutedOf(context),
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_product_desc'.tr,
-                      hintStyle: TextStyle(
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.all(8),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['description'] = val;
-                      controller.updateProduct(idx, updated);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: TextEditingController(text: btnText)
-                            ..selection = TextSelection.collapsed(
-                              offset: btnText.length,
-                            ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkOf(context),
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_button_text'.tr,
-                            hintStyle: TextStyle(
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 7,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['buttonText'] = val;
-                            controller.updateProduct(idx, updated);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: TextEditingController(text: btnLink)
-                            ..selection = TextSelection.collapsed(
-                              offset: btnLink.length,
-                            ),
-                          style: TextStyle(
-                            fontSize: 12,
                             color: AppColors.inkMutedOf(context),
                           ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_action_link'.tr,
-                            hintStyle: TextStyle(
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 7,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
+                        ),
+                        GestureDetector(
+                          onTap: () => controller.deleteProduct(idx),
+                          child: const Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
                           ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['buttonLink'] = val;
-                            controller.updateProduct(idx, updated);
-                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: TextField(
+                            controller: TextEditingController(text: name)
+                              ..selection = TextSelection.collapsed(
+                                offset: name.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkOf(context),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_product_name'.tr,
+                              hintStyle: TextStyle(
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['name'] = val;
+                              controller.updateProduct(idx, updated);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 4,
+                          child: TextField(
+                            controller: TextEditingController(text: price)
+                              ..selection = TextSelection.collapsed(
+                                offset: price.length,
+                              ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2563EB),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: '\$29.00',
+                              hintStyle: TextStyle(
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['price'] = val;
+                              controller.updateProduct(idx, updated);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: TextEditingController(text: desc)
+                        ..selection = TextSelection.collapsed(
+                          offset: desc.length,
+                        ),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.inkMutedOf(context),
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_product_desc'.tr,
+                        hintStyle: TextStyle(
+                          color: AppColors.inkMutedOf(context),
+                        ),
+                        contentPadding: const EdgeInsets.all(8),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['description'] = val;
+                        controller.updateProduct(idx, updated);
+                      },
+                    ),
+                    const SizedBox(height: 8),
+
+                    _MoreOptions(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: TextEditingController(text: btnText)
+                                  ..selection = TextSelection.collapsed(
+                                    offset: btnText.length,
+                                  ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.inkOf(context),
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  hintText: 'editor_hint_button_text'.tr,
+                                  hintStyle: TextStyle(
+                                    color: AppColors.inkMutedOf(context),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 7,
+                                  ),
+                                  filled: true,
+                                  fillColor: _EditTheme.fieldBg(context),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide(
+                                      color: _EditTheme.fieldBorder(context),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF2563EB),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  final updated = Map<String, dynamic>.from(
+                                    item,
+                                  );
+                                  updated['buttonText'] = val;
+                                  controller.updateProduct(idx, updated);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: TextEditingController(text: btnLink)
+                                  ..selection = TextSelection.collapsed(
+                                    offset: btnLink.length,
+                                  ),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.inkMutedOf(context),
+                                ),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  hintText: 'editor_hint_action_link'.tr,
+                                  hintStyle: TextStyle(
+                                    color: AppColors.inkMutedOf(context),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 7,
+                                  ),
+                                  filled: true,
+                                  fillColor: _EditTheme.fieldBg(context),
+                                  enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: BorderSide(
+                                      color: _EditTheme.fieldBorder(context),
+                                    ),
+                                  ),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                    borderSide: const BorderSide(
+                                      color: Color(0xFF2563EB),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                                onChanged: (val) {
+                                  final updated = Map<String, dynamic>.from(
+                                    item,
+                                  );
+                                  updated['buttonLink'] = val;
+                                  controller.updateProduct(idx, updated);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -3485,120 +3447,123 @@ class _FaqEditorList extends StatelessWidget {
             final q = item['question'] ?? '';
             final a = item['answer'] ?? '';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'editor_faq_num'.trParams({'num': '${idx + 1}'}),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+            return _CollapsibleItem(
+              title: q.toString(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'editor_faq_num'.trParams({'num': '${idx + 1}'}),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.inkMutedOf(context),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => controller.deleteFaq(idx),
+                          child: const Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: TextEditingController(text: q)
+                        ..selection = TextSelection.collapsed(offset: q.length),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkOf(context),
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_question'.tr,
+                        hintStyle: TextStyle(
                           color: AppColors.inkMutedOf(context),
                         ),
-                      ),
-                      GestureDetector(
-                        onTap: () => controller.deleteFaq(idx),
-                        child: const Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  TextField(
-                    controller: TextEditingController(text: q)
-                      ..selection = TextSelection.collapsed(offset: q.length),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkOf(context),
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['question'] = val;
+                        controller.updateFaq(idx, updated);
+                      },
                     ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_question'.tr,
-                      hintStyle: TextStyle(
+                    const SizedBox(height: 8),
+
+                    TextField(
+                      controller: TextEditingController(text: a)
+                        ..selection = TextSelection.collapsed(offset: a.length),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 12.5,
                         color: AppColors.inkMutedOf(context),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_answer'.tr,
+                        hintStyle: TextStyle(
+                          color: AppColors.inkMutedOf(context),
+                        ),
+                        contentPadding: const EdgeInsets.all(8),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['answer'] = val;
+                        controller.updateFaq(idx, updated);
+                      },
                     ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['question'] = val;
-                      controller.updateFaq(idx, updated);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-
-                  TextField(
-                    controller: TextEditingController(text: a)
-                      ..selection = TextSelection.collapsed(offset: a.length),
-                    maxLines: 2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkMutedOf(context),
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_answer'.tr,
-                      hintStyle: TextStyle(
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.all(8),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['answer'] = val;
-                      controller.updateFaq(idx, updated);
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),
@@ -3907,97 +3872,90 @@ class _GalleryEditorList extends StatelessWidget {
             final url = img['url'] ?? img['src'] ?? '';
             final caption = img['caption'] ?? img['alt'] ?? '';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.network(
-                      url,
-                      width: 44,
-                      height: 44,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
+            return _CollapsibleItem(
+              title: caption.toString(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ImagePreview(
+                        url: url,
                         width: 44,
                         height: 44,
-                        color: _EditTheme.capsuleBg(context),
-                        child: Icon(
-                          LucideIcons.image,
-                          size: 20,
-                          color: AppColors.inkMutedOf(context),
-                        ),
+                        fit: BoxFit.cover,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: TextEditingController(text: url)
-                            ..selection = TextSelection.collapsed(
-                              offset: url.length,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: TextEditingController(text: url)
+                              ..selection = TextSelection.collapsed(
+                                offset: url.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.inkOf(context),
                             ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.inkOf(context),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_image_url'.tr,
+                              hintStyle: TextStyle(
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              border: InputBorder.none,
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(img);
+                              updated['url'] = val;
+                              controller.updateGalleryImage(idx, updated);
+                            },
                           ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_image_url'.tr,
-                            hintStyle: TextStyle(
+                          TextField(
+                            controller: TextEditingController(text: caption)
+                              ..selection = TextSelection.collapsed(
+                                offset: caption.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 11.5,
                               color: AppColors.inkMutedOf(context),
                             ),
-                            border: InputBorder.none,
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(img);
-                            updated['url'] = val;
-                            controller.updateGalleryImage(idx, updated);
-                          },
-                        ),
-                        TextField(
-                          controller: TextEditingController(text: caption)
-                            ..selection = TextSelection.collapsed(
-                              offset: caption.length,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_caption'.tr,
+                              hintStyle: TextStyle(
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              border: InputBorder.none,
                             ),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.inkMutedOf(context),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(img);
+                              updated['caption'] = val;
+                              controller.updateGalleryImage(idx, updated);
+                            },
                           ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_caption'.tr,
-                            hintStyle: TextStyle(
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            border: InputBorder.none,
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(img);
-                            updated['caption'] = val;
-                            controller.updateGalleryImage(idx, updated);
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  GestureDetector(
-                    onTap: () => controller.deleteGalleryImage(idx),
-                    child: const Icon(
-                      LucideIcons.trash2,
-                      size: 15,
-                      color: Color(0xFFEF4444),
+                    GestureDetector(
+                      onTap: () => controller.deleteGalleryImage(idx),
+                      child: const Icon(
+                        LucideIcons.trash2,
+                        size: 15,
+                        color: Color(0xFFEF4444),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),
@@ -4010,332 +3968,6 @@ class _GalleryEditorList extends StatelessWidget {
 // ==========================================
 // 8. Wix Universal Property Inspector (Modify ANY prop)
 // ==========================================
-class _UniversalWixPropsInspector extends StatefulWidget {
-  final EditorController controller;
-  const _UniversalWixPropsInspector({required this.controller});
-
-  @override
-  State<_UniversalWixPropsInspector> createState() =>
-      _UniversalWixPropsInspectorState();
-}
-
-class _UniversalWixPropsInspectorState
-    extends State<_UniversalWixPropsInspector> {
-  bool _isExpanded = false;
-  final TextEditingController _newKeyCtrl = TextEditingController();
-  final TextEditingController _newValCtrl = TextEditingController();
-  bool _showAddForm = false;
-
-  @override
-  void dispose() {
-    _newKeyCtrl.dispose();
-    _newValCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final props = widget.controller.customProps;
-      final keys = props.keys
-          .where(
-            (k) =>
-                k != 'items' && k != 'images' && k != 'metrics' && k != 'links',
-          )
-          .toList();
-
-      return Container(
-        decoration: BoxDecoration(
-          color: _EditTheme.cardBg(context),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _EditTheme.cardBorder(context)),
-        ),
-        child: Column(
-          children: [
-            // Header tile
-            ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 2,
-              ),
-              leading: const Icon(
-                LucideIcons.slidersHorizontal,
-                size: 16,
-                color: Color(0xFF2563EB),
-              ),
-              title: Row(
-                children: [
-                  Text(
-                    'editor_property_inspector'.tr,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkOf(context),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'editor_all_props'.tr,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF2563EB),
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-              trailing: Icon(
-                _isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                size: 16,
-                color: AppColors.inkMutedOf(context),
-              ),
-              onTap: () => setState(() => _isExpanded = !_isExpanded),
-            ),
-
-            if (_isExpanded) ...[
-              Divider(color: _EditTheme.divider(context), height: 1),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'editor_fine_tune_props'.tr,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    ...keys.map((key) {
-                      final val = props[key]?.toString() ?? '';
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _EditTheme.fieldBg(context),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _EditTheme.fieldBorder(context),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 90,
-                              child: Text(
-                                key,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.inkOf(context),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              ':',
-                              style: TextStyle(
-                                color: AppColors.inkMutedOf(context),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: TextEditingController(text: val)
-                                  ..selection = TextSelection.collapsed(
-                                    offset: val.length,
-                                  ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.inkOf(context),
-                                ),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: InputBorder.none,
-                                  hintStyle: TextStyle(
-                                    color: AppColors.inkMutedOf(context),
-                                  ),
-                                  contentPadding: EdgeInsets.zero,
-                                ),
-                                onChanged: (newVal) => widget.controller
-                                    .updateCustomProperty(key, newVal),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () =>
-                                  widget.controller.deleteCustomProperty(key),
-                              child: Icon(
-                                LucideIcons.x,
-                                size: 14,
-                                color: AppColors.inkMutedOf(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-
-                    if (_showAddForm) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _EditTheme.fieldBg(context),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF2563EB)),
-                        ),
-                        child: Column(
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  flex: 4,
-                                  child: TextField(
-                                    controller: _newKeyCtrl,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.inkOf(context),
-                                    ),
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      hintText:
-                                          'Property Key (e.g. badgeColor)',
-                                      hintStyle: TextStyle(
-                                        color: AppColors.inkMutedOf(context),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  flex: 5,
-                                  child: TextField(
-                                    controller: _newValCtrl,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.inkOf(context),
-                                    ),
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      hintText: 'editor_hint_value'.tr,
-                                      hintStyle: TextStyle(
-                                        color: AppColors.inkMutedOf(context),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                TextButton(
-                                  onPressed: () =>
-                                      setState(() => _showAddForm = false),
-                                  child: Text(
-                                    'common_cancel'.tr,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.inkMutedOf(context),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                ElevatedButton(
-                                  onPressed: () {
-                                    if (_newKeyCtrl.text.trim().isNotEmpty) {
-                                      widget.controller.addCustomProperty(
-                                        _newKeyCtrl.text.trim(),
-                                        _newValCtrl.text.trim(),
-                                      );
-                                      _newKeyCtrl.clear();
-                                      _newValCtrl.clear();
-                                      setState(() => _showAddForm = false);
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'editor_add_property'.tr,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 6),
-                      GestureDetector(
-                        onTap: () => setState(() => _showAddForm = true),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _EditTheme.fieldBg(context),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: _EditTheme.chipBorder(context),
-                              style: BorderStyle.solid,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                LucideIcons.plus,
-                                size: 14,
-                                color: Color(0xFF2563EB),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'editor_add_custom_field'.tr,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF2563EB),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    });
-  }
-}
-
 class _StatisticsEditorList extends StatelessWidget {
   final EditorController controller;
   const _StatisticsEditorList({required this.controller});
@@ -4401,141 +4033,144 @@ class _StatisticsEditorList extends StatelessWidget {
             final value = item['value'] ?? '';
             final label = item['label'] ?? '';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'editor_stat_num'.trParams({'num': '${idx + 1}'}),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.inkMutedOf(context),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => controller.deleteStat(idx),
-                        child: const Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-
-                  Row(
-                    children: [
-                      // Value (e.g. 99.9%, 10M+)
-                      Expanded(
-                        flex: 4,
-                        child: TextField(
-                          controller: TextEditingController(text: value)
-                            ..selection = TextSelection.collapsed(
-                              offset: value.length,
-                            ),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF2563EB),
-                          ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: '99.9%',
-                            hintStyle: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['value'] = val;
-                            controller.updateStat(idx, updated);
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-
-                      // Label (e.g. Customer Satisfaction)
-                      Expanded(
-                        flex: 6,
-                        child: TextField(
-                          controller: TextEditingController(text: label)
-                            ..selection = TextSelection.collapsed(
-                              offset: label.length,
-                            ),
+            return _CollapsibleItem(
+              title: '$value $label'.trim(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'editor_stat_num'.trParams({'num': '${idx + 1}'}),
                           style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.inkOf(context),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.inkMutedOf(context),
                           ),
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: 'editor_hint_stat_label'.tr,
-                            hintStyle: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.inkMutedOf(context),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            filled: true,
-                            fillColor: _EditTheme.fieldBg(context),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color: _EditTheme.fieldBorder(context),
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF2563EB),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['label'] = val;
-                            controller.updateStat(idx, updated);
-                          },
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        GestureDetector(
+                          onTap: () => controller.deleteStat(idx),
+                          child: const Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    Row(
+                      children: [
+                        // Value (e.g. 99.9%, 10M+)
+                        Expanded(
+                          flex: 4,
+                          child: TextField(
+                            controller: TextEditingController(text: value)
+                              ..selection = TextSelection.collapsed(
+                                offset: value.length,
+                              ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF2563EB),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: '99.9%',
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['value'] = val;
+                              controller.updateStat(idx, updated);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+
+                        // Label (e.g. Customer Satisfaction)
+                        Expanded(
+                          flex: 6,
+                          child: TextField(
+                            controller: TextEditingController(text: label)
+                              ..selection = TextSelection.collapsed(
+                                offset: label.length,
+                              ),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.inkOf(context),
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'editor_hint_stat_label'.tr,
+                              hintStyle: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.inkMutedOf(context),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: _EditTheme.fieldBg(context),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: _EditTheme.fieldBorder(context),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF2563EB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (val) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['label'] = val;
+                              controller.updateStat(idx, updated);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -4612,213 +4247,338 @@ class _FeaturesEditorList extends StatelessWidget {
             final description = item['description'] ?? '';
             final iconData = EditorIconHelper.getIcon(iconName);
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _EditTheme.cardBg(context),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _EditTheme.cardBorder(context)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      // Icon Box with tap to open IconPickerSheet
-                      GestureDetector(
-                        onTap: () async {
-                          final selected = await IconPickerSheet.show(
-                            context,
-                            currentIcon: iconName,
-                          );
-                          if (selected != null) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['icon'] = selected;
-                            controller.updateFeature(idx, updated);
-                          }
-                        },
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: const Color(
-                              0xFF2563EB,
-                            ).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
+            return _CollapsibleItem(
+              title: title.toString(),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _EditTheme.cardBg(context),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _EditTheme.cardBorder(context)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        // Icon Box with tap to open IconPickerSheet
+                        GestureDetector(
+                          onTap: () async {
+                            final selected = await IconPickerSheet.show(
+                              context,
+                              currentIcon: iconName,
+                            );
+                            if (selected != null) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['icon'] = selected;
+                              controller.updateFeature(idx, updated);
+                            }
+                          },
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
                               color: const Color(
                                 0xFF2563EB,
-                              ).withValues(alpha: 0.25),
+                              ).withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(
+                                  0xFF2563EB,
+                                ).withValues(alpha: 0.25),
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            iconData,
-                            size: 20,
-                            color: const Color(0xFF2563EB),
+                            child: Icon(
+                              iconData,
+                              size: 20,
+                              color: const Color(0xFF2563EB),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
+                        const SizedBox(width: 10),
 
-                      // Change Icon Pill
-                      GestureDetector(
-                        onTap: () async {
-                          final selected = await IconPickerSheet.show(
-                            context,
-                            currentIcon: iconName,
-                          );
-                          if (selected != null) {
-                            final updated = Map<String, dynamic>.from(item);
-                            updated['icon'] = selected;
-                            controller.updateFeature(idx, updated);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _EditTheme.chipBg(context),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: _EditTheme.chipBorder(context),
+                        // Change Icon Pill
+                        GestureDetector(
+                          onTap: () async {
+                            final selected = await IconPickerSheet.show(
+                              context,
+                              currentIcon: iconName,
+                            );
+                            if (selected != null) {
+                              final updated = Map<String, dynamic>.from(item);
+                              updated['icon'] = selected;
+                              controller.updateFeature(idx, updated);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                iconName,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.inkOf(context),
+                            decoration: BoxDecoration(
+                              color: _EditTheme.chipBg(context),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: _EditTheme.chipBorder(context),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  iconName,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.inkOf(context),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                LucideIcons.chevronDown,
-                                size: 12,
-                                color: AppColors.inkMutedOf(context),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Icon(
+                                  LucideIcons.chevronDown,
+                                  size: 12,
+                                  color: AppColors.inkMutedOf(context),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const Spacer(),
+
+                        // Delete
+                        GestureDetector(
+                          onTap: () => controller.deleteFeature(idx),
+                          child: const Icon(
+                            LucideIcons.trash2,
+                            size: 15,
+                            color: Color(0xFFEF4444),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Feature Title
+                    TextField(
+                      controller: TextEditingController(text: title)
+                        ..selection = TextSelection.collapsed(
+                          offset: title.length,
+                        ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkOf(context),
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_feature_title'.tr,
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkMutedOf(context),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
                           ),
                         ),
                       ),
-
-                      const Spacer(),
-
-                      // Delete
-                      GestureDetector(
-                        onTap: () => controller.deleteFeature(idx),
-                        child: const Icon(
-                          LucideIcons.trash2,
-                          size: 15,
-                          color: Color(0xFFEF4444),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Feature Title
-                  TextField(
-                    controller: TextEditingController(text: title)
-                      ..selection = TextSelection.collapsed(
-                        offset: title.length,
-                      ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.inkOf(context),
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['title'] = val;
+                        controller.updateFeature(idx, updated);
+                      },
                     ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_feature_title'.tr,
-                      hintStyle: TextStyle(
-                        fontSize: 12,
+                    const SizedBox(height: 8),
+
+                    // Feature Description
+                    TextField(
+                      controller: TextEditingController(text: description)
+                        ..selection = TextSelection.collapsed(
+                          offset: description.length,
+                        ),
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 12.5,
                         color: AppColors.inkMutedOf(context),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: 'editor_hint_feature_desc'.tr,
+                        hintStyle: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkMutedOf(context),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        filled: true,
+                        fillColor: _EditTheme.fieldBg(context),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: BorderSide(
+                            color: _EditTheme.fieldBorder(context),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(
+                            color: Color(0xFF2563EB),
+                            width: 1.5,
+                          ),
                         ),
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
+                      onChanged: (val) {
+                        final updated = Map<String, dynamic>.from(item);
+                        updated['description'] = val;
+                        controller.updateFeature(idx, updated);
+                      },
                     ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['title'] = val;
-                      controller.updateFeature(idx, updated);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Feature Description
-                  TextField(
-                    controller: TextEditingController(text: description)
-                      ..selection = TextSelection.collapsed(
-                        offset: description.length,
-                      ),
-                    maxLines: 2,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkMutedOf(context),
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'editor_hint_feature_desc'.tr,
-                      hintStyle: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.inkMutedOf(context),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      filled: true,
-                      fillColor: _EditTheme.fieldBg(context),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                          color: _EditTheme.fieldBorder(context),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF2563EB),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                    onChanged: (val) {
-                      final updated = Map<String, dynamic>.from(item);
-                      updated['description'] = val;
-                      controller.updateFeature(idx, updated);
-                    },
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),
         ],
       );
     });
+  }
+}
+
+/// One row per list item (product, question, feature...) that opens to show
+/// its fields. Long lists of open forms were the main reason the editor felt
+/// heavy; new, empty items start open so they can be filled in straight away.
+class _CollapsibleItem extends StatefulWidget {
+  final String title;
+  final Widget child;
+
+  const _CollapsibleItem({required this.title, required this.child});
+
+  @override
+  State<_CollapsibleItem> createState() => _CollapsibleItemState();
+}
+
+class _CollapsibleItemState extends State<_CollapsibleItem> {
+  late bool _open = widget.title.trim().isEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.title.replaceAll('\n', ' ').trim();
+    final header = InkWell(
+      onTap: () => setState(() => _open = !_open),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: _open
+            ? null
+            : BoxDecoration(
+                color: _EditTheme.cardBg(context),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _EditTheme.cardBorder(context)),
+              ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title.isEmpty ? 'editor_untitled_item'.tr : title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: title.isEmpty
+                      ? AppColors.inkMutedOf(context)
+                      : AppColors.inkOf(context),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+              size: 16,
+              color: AppColors.inkMutedOf(context),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!_open) {
+      return Padding(padding: const EdgeInsets.only(bottom: 8), child: header);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, widget.child],
+    );
+  }
+}
+
+/// Hides fields most people never touch (links, second button) behind a
+/// single "More options" link.
+class _MoreOptions extends StatefulWidget {
+  final List<Widget> children;
+
+  const _MoreOptions({required this.children});
+
+  @override
+  State<_MoreOptions> createState() => _MoreOptionsState();
+}
+
+class _MoreOptionsState extends State<_MoreOptions> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = AppColors.isDark(context)
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _open ? 'editor_fewer_options'.tr : 'editor_more_options'.tr,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  _open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                  size: 14,
+                  color: color,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_open) ...widget.children,
+      ],
+    );
   }
 }

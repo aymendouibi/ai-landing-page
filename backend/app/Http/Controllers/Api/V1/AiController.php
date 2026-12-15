@@ -119,7 +119,7 @@ class AiController extends Controller
 
             if ($aiJob->status === AiJobStatus::Failed) {
                 return response()->json([
-                    'message' => 'AI Generation failed: ' . ($aiJob->error_message ?? 'Unknown error'),
+                    'message' => 'AI Generation failed: ' . ($aiJob->error ?? 'Unknown error'),
                     'job' => $aiJob,
                 ], 500);
             }
@@ -220,8 +220,12 @@ class AiController extends Controller
         }
 
         try {
+            // Photos uploaded as base64 can be megabytes each; the model never
+            // needs them, so they become short tokens and are put back after.
+            [$promptDoc, $inlineData] = $this->stashInlineData($currentDoc);
+
             $prompt = StructuredEditPrompt::build(
-                currentDocument: $currentDoc,
+                currentDocument: $promptDoc,
                 instruction: $validated['instruction'],
                 targetSectionId: $validated['target_section_id'] ?? null
             );
@@ -229,11 +233,18 @@ class AiController extends Controller
             $aiRes = $this->client->chatCompletion(
                 messages: $prompt,
                 preferredModel: $this->modelSelector->getModelForTask('editing'),
-                jsonMode: true
+                jsonMode: true,
+                accept: function (string $content): bool {
+                    try {
+                        return is_array(PromptHelper::extractJson($content)['operations'] ?? null);
+                    } catch (Exception) {
+                        return false;
+                    }
+                }
             );
 
             $parsed = PromptHelper::extractJson($aiRes['content']);
-            $operations = $parsed['operations'] ?? [];
+            $operations = $this->restoreInlineData($parsed['operations'] ?? [], $inlineData);
             $summary = $parsed['summary'] ?? "AI Edit: {$validated['instruction']}";
 
             $updatedDoc = $this->editor->applyOperationsToDoc($currentDoc, $operations);
@@ -282,6 +293,48 @@ class AiController extends Controller
         } catch (Exception $e) {
             return response()->json(['message' => 'AI Edit failed: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Replace data: URIs in the document with short tokens.
+     *
+     * @param array<string, mixed> $document
+     * @return array{0: array<string, mixed>, 1: array<string, string>}
+     */
+    protected function stashInlineData(array $document): array
+    {
+        $stash = [];
+        array_walk_recursive($document, function (&$value) use (&$stash) {
+            if (is_string($value) && str_starts_with($value, 'data:') && strlen($value) > 200) {
+                $token = 'inline-image-' . count($stash);
+                $stash[$token] = $value;
+                $value = $token;
+            }
+        });
+
+        return [$document, $stash];
+    }
+
+    /**
+     * Put the stashed data: URIs back wherever the model kept a token.
+     *
+     * @param array<string, string> $stash
+     */
+    protected function restoreInlineData(mixed $operations, array $stash): array
+    {
+        if (!is_array($operations)) {
+            return [];
+        }
+        if ($stash === []) {
+            return $operations;
+        }
+        array_walk_recursive($operations, function (&$value) use ($stash) {
+            if (is_string($value) && isset($stash[$value])) {
+                $value = $stash[$value];
+            }
+        });
+
+        return $operations;
     }
 
     /**

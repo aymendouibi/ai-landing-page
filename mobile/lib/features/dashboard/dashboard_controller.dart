@@ -1,6 +1,8 @@
 import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../site_setup/site_setup_screen.dart';
+import '../site_setup/site_style_presets.dart';
 import '../../core/designsystem/app_snackbar.dart';
 import '../../core/localization/supported_locales.dart';
 import '../../core/models/website.dart';
@@ -505,59 +507,70 @@ class DashboardController extends GetxController {
     }
   }
 
+  /// The document a site made from scratch starts with.
+  static Map<String, dynamic> blankDocument() => {
+    'schema_version': 1,
+    'site': {
+      'name': 'Untitled site',
+      'theme': {
+        'colors': {
+          'primary': '#0F172A',
+          'secondary': '#64748B',
+          'accent': '#B85028',
+          'background': '#FFFFFF',
+          'surface': '#F8FAFC',
+          'text': {
+            'primary': '#0F172A',
+            'secondary': '#475569',
+            'inverse': '#FFFFFF',
+          },
+        },
+        'typography': {'headingFamily': 'Inter', 'bodyFamily': 'Inter'},
+      },
+      'settings': {
+        'language': 'en',
+        'googleFonts': ['Inter'],
+      },
+    },
+    'navigation': {
+      'logo': {'text': 'Untitled site'},
+      'items': [],
+    },
+    'pages': [
+      {'id': 'page_home', 'slug': '/', 'title': 'Home', 'sections': []},
+    ],
+  };
+
+  /// Making a site from scratch: name it, pick colours and fonts, then the
+  /// editor opens.
   Future<void> createBlankWebsite() async {
+    await SiteSetupScreen.open(
+      baseDocument: blankDocument(),
+      fromTemplate: false,
+      onCreate: _createBlankWebsite,
+    );
+  }
+
+  Future<void> _createBlankWebsite(SiteSetupResult setup) async {
     try {
       final projects = await ApiClient.getProjects();
       if (projects.isEmpty) {
-        AppSnackbar.info('No workspace project found', title: 'Notice');
         AppSnackbar.info(
           'No workspace project found',
           title: 'common_notice'.tr,
         );
         return;
       }
-      final emptyDocument = {
-        'schema_version': 1,
-        'site': {
-          'name': 'Untitled site',
-          'theme': {
-            'colors': {
-              'primary': '#0F172A',
-              'secondary': '#64748B',
-              'accent': '#B85028',
-              'background': '#FFFFFF',
-              'surface': '#F8FAFC',
-              'text': {
-                'primary': '#0F172A',
-                'secondary': '#475569',
-                'inverse': '#FFFFFF',
-              },
-            },
-            'typography': {'headingFamily': 'Inter', 'bodyFamily': 'Inter'},
-          },
-          'settings': {
-            'language': 'en',
-            'googleFonts': ['Inter'],
-          },
-        },
-        'navigation': {
-          'logo': {'text': 'Untitled site'},
-          'items': [],
-        },
-        'pages': [
-          {'id': 'page_home', 'slug': '/', 'title': 'Home', 'sections': []},
-        ],
-      };
-
       final newSite = await ApiClient.createWebsite(
-        'Untitled site',
+        setup.name,
         projects.first.id,
-        document: emptyDocument,
+        document: setup.applyTo(blankDocument()),
       );
       await SessionManager.recordRecentWebsite(newSite.id);
-      await loadData();
+      loadData();
       AdService.instance.deferVideoAd(adTag: 'create_blank_website');
-      openWebsite(newSite.id);
+      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': newSite.id})
+          ?.then((_) => loadData());
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {
         SubscriptionView.open();

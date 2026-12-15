@@ -3,11 +3,17 @@ import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/designsystem/colors.dart';
 import '../editor_controller.dart';
+import 'section_names.dart';
 
 class EditorLayersTab extends StatelessWidget {
   final EditorController controller;
 
   const EditorLayersTab({super.key, required this.controller});
+
+  void _edit(String sectionId) {
+    controller.selectSection(sectionId);
+    controller.selectedTab.value = 1;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,56 +23,66 @@ class EditorLayersTab extends StatelessWidget {
       return ListView(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: OutlinedButton.icon(
+              key: const Key('editor_add_section'),
+              onPressed: () => controller.selectedTab.value = 0,
+              icon: const Icon(LucideIcons.plus, size: 16),
+              label: Text('editor_add_section'.tr),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.inkOf(context),
+                side: BorderSide(color: AppColors.borderSubtleOf(context)),
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+
           // 1. Navigation layer
           LayerRow(
-            iconWidget: _buildNavIcon(context, controller.selectedSectionId.value == 'sec_navigation'),
+            iconWidget: _buildNavIcon(
+              context,
+              controller.selectedSectionId.value == 'sec_navigation',
+            ),
             title: 'layer_navigation'.tr,
             isVisible: true,
             isSelected: controller.selectedSectionId.value == 'sec_navigation',
-            onTap: () => controller.selectSection('sec_navigation'),
+            onTap: () => _edit('sec_navigation'),
             onToggleVisibility: () {},
           ),
 
           // 2. Dynamic sections list
           ...sections.map((sec) {
             final id = sec['id'] as String? ?? '';
-            final compRaw = (sec['component'] as String? ?? 'section').toLowerCase();
-            final comp = compRaw.capitalizeFirst ?? 'Section';
+            final compRaw = (sec['component'] as String? ?? 'section')
+                .toLowerCase();
+            final comp = sectionDisplayName(compRaw);
             final isSelected = controller.selectedSectionId.value == id;
             final isVisible = sec['visible'] ?? true;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayerRow(
-                  iconWidget: _getSectionIconWidget(context, compRaw, isSelected),
-                  title: comp,
-                  isVisible: isVisible,
-                  isSelected: isSelected,
-                  onTap: () => controller.selectSection(id),
-                  onToggleVisibility: () => controller.toggleSectionVisibility(id),
-                  onMoveUp: () => controller.moveSection(id, 'up'),
-                  onMoveDown: () => controller.moveSection(id, 'down'),
-                ),
-                // Indented child: Heading (Matching Screenshot exactly)
-                if (isSelected)
-                  ChildLayerRow(
-                    label: 'layer_heading'.tr,
-                    onTap: () {
-                      controller.selectedTab.value = 1; // Open Edit tab
-                    },
-                  ),
-              ],
+            return LayerRow(
+              iconWidget: _getSectionIconWidget(context, compRaw, isSelected),
+              title: comp,
+              isVisible: isVisible,
+              isSelected: isSelected,
+              onTap: () => _edit(id),
+              onToggleVisibility: () => controller.toggleSectionVisibility(id),
+              onMoveUp: () => controller.moveSection(id, 'up'),
+              onMoveDown: () => controller.moveSection(id, 'down'),
             );
           }),
 
           // 3. Footer layer
           LayerRow(
-            iconWidget: _buildFooterIcon(context, controller.selectedSectionId.value == 'sec_footer'),
+            iconWidget: _buildFooterIcon(
+              context,
+              controller.selectedSectionId.value == 'sec_footer',
+            ),
             title: 'layer_footer'.tr,
             isVisible: true,
             isSelected: controller.selectedSectionId.value == 'sec_footer',
-            onTap: () => controller.selectSection('sec_footer'),
+            onTap: () => _edit('sec_footer'),
             onToggleVisibility: () {},
           ),
         ],
@@ -75,7 +91,9 @@ class EditorLayersTab extends StatelessWidget {
   }
 
   Widget _buildNavIcon(BuildContext context, bool isSelected) {
-    final color = isSelected ? const Color(0xFF2563EB) : AppColors.inkOf(context);
+    final color = isSelected
+        ? const Color(0xFF2563EB)
+        : AppColors.inkOf(context);
     return Container(
       width: 17,
       height: 15,
@@ -97,7 +115,9 @@ class EditorLayersTab extends StatelessWidget {
   }
 
   Widget _buildHeroIcon(BuildContext context, bool isSelected) {
-    final color = isSelected ? const Color(0xFF2563EB) : AppColors.inkOf(context);
+    final color = isSelected
+        ? const Color(0xFF2563EB)
+        : AppColors.inkOf(context);
     return Container(
       width: 17,
       height: 15,
@@ -120,7 +140,9 @@ class EditorLayersTab extends StatelessWidget {
                   flex: 5,
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border(right: BorderSide(color: color, width: 1.2)),
+                      border: Border(
+                        right: BorderSide(color: color, width: 1.2),
+                      ),
                     ),
                   ),
                 ),
@@ -134,7 +156,9 @@ class EditorLayersTab extends StatelessWidget {
   }
 
   Widget _buildFooterIcon(BuildContext context, bool isSelected) {
-    final color = isSelected ? const Color(0xFF2563EB) : AppColors.inkOf(context);
+    final color = isSelected
+        ? const Color(0xFF2563EB)
+        : AppColors.inkOf(context);
     return Container(
       width: 17,
       height: 15,
@@ -156,8 +180,14 @@ class EditorLayersTab extends StatelessWidget {
     );
   }
 
-  Widget _getSectionIconWidget(BuildContext context, String component, bool isSelected) {
-    final color = isSelected ? const Color(0xFF2563EB) : AppColors.inkOf(context);
+  Widget _getSectionIconWidget(
+    BuildContext context,
+    String component,
+    bool isSelected,
+  ) {
+    final color = isSelected
+        ? const Color(0xFF2563EB)
+        : AppColors.inkOf(context);
 
     switch (component.toLowerCase()) {
       case 'hero':
@@ -218,18 +248,14 @@ class LayerRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? (AppColors.isDark(context)
-                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
-                  : const Color(0xFFEFF6FF))
+                    ? const Color(0xFF1E3A8A).withValues(alpha: 0.5)
+                    : const Color(0xFFEFF6FF))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: Center(child: iconWidget),
-            ),
+            SizedBox(width: 20, height: 20, child: Center(child: iconWidget)),
             const SizedBox(width: 16),
             Expanded(
               child: Text(
@@ -246,7 +272,10 @@ class LayerRow extends StatelessWidget {
                 onTap: onMoveUp,
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   child: Icon(
                     LucideIcons.chevronUp,
                     size: 19,
@@ -259,7 +288,10 @@ class LayerRow extends StatelessWidget {
                 onTap: onMoveDown,
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   child: Icon(
                     LucideIcons.chevronDown,
                     size: 19,
@@ -275,17 +307,15 @@ class LayerRow extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 child: Icon(
-                  isVisible
-                      ? LucideIcons.eye
-                      : LucideIcons.eyeOff,
+                  isVisible ? LucideIcons.eye : LucideIcons.eyeOff,
                   size: 19,
                   color: isVisible
                       ? (AppColors.isDark(context)
-                          ? const Color(0xFF94A3B8)
-                          : const Color(0xFF64748B))
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B))
                       : (AppColors.isDark(context)
-                          ? const Color(0xFF475569)
-                          : const Color(0xFFCBD5E1)),
+                            ? const Color(0xFF475569)
+                            : const Color(0xFFCBD5E1)),
                 ),
               ),
             ),
@@ -295,59 +325,3 @@ class LayerRow extends StatelessWidget {
     );
   }
 }
-
-class ChildLayerRow extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const ChildLayerRow({
-    super.key,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        height: 38,
-        child: Stack(
-          children: [
-            // Vertical tree line aligned with the center of the icon above (left = 21px)
-            Positioned(
-              left: 21,
-              top: 0,
-              bottom: 0,
-              child: Container(
-                width: 1.2,
-                color: AppColors.isDark(context)
-                    ? const Color(0xFF334155)
-                    : const Color(0xFFCBD5E1),
-              ),
-            ),
-            // Indented child element text
-            Positioned(
-              left: 50,
-              top: 0,
-              bottom: 0,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.inkSecondaryOf(context),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-

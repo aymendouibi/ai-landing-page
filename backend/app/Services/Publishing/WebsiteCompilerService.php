@@ -34,7 +34,22 @@ class WebsiteCompilerService
 
         $title = htmlspecialchars(!empty($seo['title']) ? $seo['title'] : "{$siteName}", ENT_QUOTES, 'UTF-8');
         $description = htmlspecialchars(!empty($seo['description']) ? $seo['description'] : "Welcome to {$siteName}", ENT_QUOTES, 'UTF-8');
-        $googleFonts = $site['settings']['googleFonts'] ?? ['Inter'];
+        // Load the theme's own fonts too: templates set headingFamily /
+        // bodyFamily, and settings.googleFonts is often just ['Inter'].
+        $googleFonts = array_values(array_unique(array_filter(array_map(
+            fn ($f) => is_string($f) ? trim($f) : '',
+            array_merge(
+                $site['settings']['googleFonts'] ?? [],
+                [$theme['typography']['headingFamily'] ?? null, $theme['typography']['bodyFamily'] ?? null]
+            )
+        ))));
+        if ($googleFonts === []) {
+            $googleFonts = ['Inter'];
+        }
+        $siteStyle = $theme['style'] ?? [];
+        $cardStyle = in_array($siteStyle['cards'] ?? null, ['shadow', 'outline', 'flat', 'none'], true) ? $siteStyle['cards'] : 'shadow';
+        $alignStyle = ($siteStyle['align'] ?? null) === 'left' ? 'left' : 'center';
+        $bodyClass = "cards-{$cardStyle} align-{$alignStyle}";
 
         // Build CSS
         $css = $this->compileCss($theme);
@@ -50,6 +65,9 @@ class WebsiteCompilerService
             }
             $sectionsHtml .= $this->renderSection($section, $siteName, $websiteId);
         }
+
+        $htmlLang = preg_match('/^[a-z]{2}$/', (string) ($site['settings']['language'] ?? '')) ? $site['settings']['language'] : 'en';
+        $htmlDir = ($site['settings']['direction'] ?? 'ltr') === 'rtl' ? 'rtl' : 'ltr';
 
         // Build Navigation HTML
         $navHtml = $this->renderNavigation($document['navigation'] ?? [], $siteName);
@@ -75,7 +93,7 @@ class WebsiteCompilerService
         // Complete HTML
         $indexHtml = <<<HTML
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{$htmlLang}" dir="{$htmlDir}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -90,7 +108,7 @@ class WebsiteCompilerService
     {$fontLinks}
     <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body class="{$bodyClass}">
     {$navHtml}
     <main>
         {$sectionsHtml}
@@ -151,6 +169,13 @@ HTML;
         $headingFont = $theme['typography']['headingFamily'] ?? 'Inter, sans-serif';
         $bodyFont = $theme['typography']['bodyFamily'] ?? 'Inter, sans-serif';
         $maxWidth = $theme['spacing']['containerMaxWidth'] ?? '1200px';
+        $radius = $theme['spacing']['borderRadius'] ?? [];
+        $radiusSm = $this->cssValue($radius['small'] ?? null, '0.375rem');
+        $radiusMd = $this->cssValue($radius['medium'] ?? null, '0.75rem');
+        $radiusLg = $this->cssValue($radius['large'] ?? null, '1rem');
+        $upper = ($theme['typography']['headingCase'] ?? null) === 'upper';
+        $headingTransform = $upper ? 'uppercase' : 'none';
+        $headingTracking = $upper ? '0.02em' : 'normal';
 
         return <<<CSS
 :root {
@@ -165,9 +190,11 @@ HTML;
     --font-heading: '{$headingFont}', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-body: '{$bodyFont}', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --container-max: {$maxWidth};
-    --radius-sm: 0.375rem;
-    --radius-md: 0.75rem;
-    --radius-lg: 1rem;
+    --radius-sm: {$radiusSm};
+    --radius-md: {$radiusMd};
+    --radius-lg: {$radiusLg};
+    --heading-transform: {$headingTransform};
+    --heading-tracking: {$headingTracking};
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
@@ -188,6 +215,8 @@ h1, h2, h3, h4, h5, h6 {
     line-height: 1.2;
     font-weight: 700;
     white-space: pre-line;
+    text-transform: var(--heading-transform);
+    letter-spacing: var(--heading-tracking);
 }
 
 a { color: inherit; text-decoration: none; }
@@ -209,6 +238,16 @@ img { max-width: 100%; height: auto; display: block; }
 
 .section.surface { background-color: var(--surface); }
 .section.default { background-color: var(--bg); }
+.section.dark { background-color: #0f172a; color: #f8fafc; }
+.section.dark h1, .section.dark h2, .section.dark h3 { color: #f8fafc; }
+.section.dark p, .section.dark li { color: #94a3b8; }
+.section.dark .feature-card, .section.dark .product-card, .section.dark .stat-card { background: #1e293b; border-color: #334155; }
+.section.brand { background-color: var(--primary); color: #ffffff; }
+.section.brand h1, .section.brand h2, .section.brand h3 { color: #ffffff; }
+.section.brand p, .section.brand li { color: rgba(255, 255, 255, 0.88); }
+.section.brand .feature-card, .section.brand .product-card, .section.brand .stat-card { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.22); }
+.section.brand .stat-value { color: #ffffff; }
+.section.brand .btn-primary { background: #ffffff; color: var(--primary); }
 
 /* Buttons */
 .btn-primary {
@@ -256,6 +295,18 @@ img { max-width: 100%; height: auto; display: block; }
 .nav-links { display: flex; gap: 2rem; align-items: center; }
 .nav-link { font-weight: 500; color: var(--text-secondary); transition: color 0.15s; }
 .nav-link:hover { color: var(--primary); }
+.nav-logo { font-family: var(--font-heading, inherit); color: var(--primary); }
+.nav-minimal { background-color: var(--bg); border-bottom: none; backdrop-filter: none; }
+.nav-minimal .nav-logo, .nav-centered .nav-logo { color: var(--text-primary); }
+.nav-centered .nav-inner { flex-direction: column; gap: 0.6rem; }
+.nav-centered .nav-logo { text-transform: uppercase; letter-spacing: 0.08em; }
+.nav-brand { background-color: var(--primary); border-bottom: none; backdrop-filter: none; }
+.nav-dark { background-color: #111318; border-bottom: none; backdrop-filter: none; }
+.nav-brand .nav-logo, .nav-brand .nav-link, .nav-dark .nav-logo { color: var(--text-inverse, #fff); }
+.nav-dark .nav-link { color: rgba(255, 255, 255, 0.78); }
+.nav-brand .nav-link:hover, .nav-dark .nav-link:hover { color: #fff; opacity: 0.85; }
+.nav-brand .btn-primary, .nav-dark .btn-primary { background-color: #fff; color: #111318; border-color: #fff; }
+.nav-brand .btn-primary { color: var(--primary); }
 
 /* Hero */
 .hero { text-align: center; padding: 6rem 0; }
@@ -340,6 +391,84 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* Text Section */
 .text-section { padding: 4rem 0; }
+
+/* Hero layouts (mirrors renderer Hero.tsx) */
+.hero-split { text-align: left; }
+.hero-split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5rem; align-items: center; }
+.hero-split p { margin-left: 0; }
+.hero-split .hero-actions { justify-content: flex-start; }
+.hero-split-image img { width: 100%; max-height: 480px; object-fit: cover; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.hero-split.reverse .hero-split-image { order: -1; }
+.hero-minimal .container { max-width: 760px; }
+.hero-fullbleed { position: relative; min-height: min(86vh, 760px); display: flex; align-items: flex-end; background-size: cover; background-position: center; text-align: left; padding: 0; }
+.hero-fullbleed::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.85) 100%); }
+.hero-fullbleed > .container { position: relative; padding-top: 7rem; padding-bottom: 4.5rem; }
+.hero-fullbleed h1, .hero-fullbleed p { color: #ffffff; }
+.hero-fullbleed h1 { max-width: 820px; }
+.hero-fullbleed p { opacity: 0.9; max-width: 560px; margin-left: 0; }
+.hero-fullbleed .hero-actions { justify-content: flex-start; }
+.hero-fullbleed .btn-secondary { color: #ffffff; border-color: rgba(255, 255, 255, 0.7); }
+
+/* Price list (products variant "menu") */
+.menu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 4rem; row-gap: 1.75rem; max-width: 1000px; margin: 2rem auto 0; }
+.menu-item-head { display: flex; align-items: baseline; gap: 0.75rem; }
+.menu-item-head h3 { font-size: 1.15rem; }
+.menu-item-dots { flex: 1; border-bottom: 2px dotted currentColor; opacity: 0.3; }
+.menu-item-price { font-weight: 700; color: var(--primary); white-space: nowrap; }
+.menu-item p { margin-top: 0.35rem; font-size: 0.95rem; color: var(--text-secondary); }
+
+/* Gallery variant "mosaic" */
+.gallery-mosaic { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 190px; gap: 0.75rem; margin-top: 1.5rem; }
+.gallery-mosaic > :first-child { grid-column: span 2; grid-row: span 2; }
+.gallery-mosaic img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-lg); }
+
+/* Features variant "steps" */
+.steps-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 2.5rem; }
+.steps-item { border-top: 2px solid var(--primary); padding-top: 1.25rem; }
+.steps-num { font-family: var(--font-heading); font-size: 2.75rem; font-weight: 700; line-height: 1; color: var(--primary); margin-bottom: 0.75rem; }
+.steps-item h3 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+.steps-item p { color: var(--text-secondary); }
+.section.brand .steps-num, .section.dark .steps-num { color: inherit; }
+
+/* Statistics */
+.stats-header { text-align: center; margin-bottom: 2.5rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+/* Statistics variant "divided" */
+.stats-divided { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.stats-divided-item { padding: 1.75rem 1.25rem 0.5rem; border-left: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.stats-divided-item:first-child { border-left: 0; }
+.stats-divided-value { font-family: var(--font-heading); font-size: clamp(2.5rem, 6vw, 3.75rem); line-height: 1; margin-bottom: 0.6rem; color: var(--primary); }
+.section.brand .stats-divided-value, .section.dark .stats-divided-value { color: inherit; }
+
+/* Features variant "list" */
+.feature-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); column-gap: 3.5rem; max-width: 1000px; margin: 0 auto; }
+.feature-list-row { display: flex; gap: 1.25rem; padding: 1.5rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.feature-list-icon { flex: none; width: 44px; height: 44px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.feature-list-row h3 { font-size: 1.15rem; margin-bottom: 0.35rem; }
+.feature-list-row p { color: var(--text-secondary); }
+
+/* CTA variant "split" */
+.cta-split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.75rem 3rem; padding: clamp(2rem, 5vw, 3.5rem); border-radius: var(--radius-lg); background: var(--primary); color: var(--text-inverse); }
+.cta-split > div { flex: 1 1 320px; }
+.cta-split h2 { color: var(--text-inverse); margin-bottom: 0.75rem; }
+.cta-split p { color: var(--text-inverse); opacity: 0.85; margin: 0; }
+.cta-split .cta-split-btn { background: var(--text-inverse); color: var(--primary); }
+
+/* Site card styles (theme.style.cards) */
+.cards-outline .feature-card, .cards-outline .stat-card, .cards-outline .product-card { background: transparent; box-shadow: none; border: 1.5px solid color-mix(in srgb, var(--text-primary) 16%, transparent); }
+.cards-flat .feature-card, .cards-flat .stat-card, .cards-flat .product-card { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); box-shadow: none; border: 0; }
+.cards-none .feature-card, .cards-none .stat-card { background: transparent; box-shadow: none; border: 0; border-top: 2px solid var(--primary); border-radius: 0; padding: 1.5rem 0 0; }
+.cards-flat .cta-box { background: color-mix(in srgb, var(--primary) 7%, var(--bg)); border: 0; }
+
+/* Site alignment (theme.style.align) */
+.align-left .features-header, .align-left .stats-header, .align-left .cta-box { text-align: left; }
+.align-left .features-header p { max-width: 640px; }
+
+@media (max-width: 768px) {
+    .hero-split-grid { grid-template-columns: 1fr; gap: 2rem; }
+    .hero-split.reverse .hero-split-image { order: 0; }
+    .gallery-mosaic { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 140px; }
+}
 CSS;
     }
 
@@ -454,8 +583,11 @@ JS;
             }
         }
 
+        $style = $navigation['style'] ?? 'solid';
+        $navClass = in_array($style, ['solid', 'transparent', 'minimal', 'centered', 'brand', 'dark'], true) ? $style : 'solid';
+
         return <<<HTML
-<header class="navbar">
+<header class="navbar nav-{$navClass}">
     <div class="container nav-inner">
         {$logoHtml}
         <nav class="nav-links">
@@ -470,6 +602,39 @@ HTML;
      * Templates and AI output sometimes encode line breaks as <br> tags. All text is
      * escaped on output, so convert them to newlines; headings use white-space: pre-line.
      */
+    /**
+     * Feature icons are stored as lucide names ("shield-check", "Sparkles") or
+     * as emoji. Names become the same inline SVG the editor shows; anything
+     * else (emoji, short text) is printed as text.
+     */
+    /**
+     * A theme value placed in the stylesheet: only plain CSS lengths pass,
+     * so a document cannot break out of the <style> block.
+     */
+    protected function cssValue(mixed $value, string $fallback): string
+    {
+        return is_string($value) && preg_match('/^[0-9.]+(px|rem|em|%)?$/', trim($value)) ? trim($value) : $fallback;
+    }
+
+    protected function renderIcon(mixed $icon): string
+    {
+        static $svgs = null;
+        $svgs ??= require resource_path('icons/lucide.php');
+
+        $name = is_string($icon) ? trim($icon) : '';
+        if ($name === '') {
+            return $svgs['sparkles'];
+        }
+
+        if (preg_match('/^[A-Za-z][A-Za-z0-9-]*$/', $name)) {
+            $key = strtolower(preg_replace(['/([a-z0-9])([A-Z])/', '/([A-Za-z])([0-9])/'], '$1-$2', $name));
+
+            return $svgs[$key] ?? $svgs['sparkles'];
+        }
+
+        return htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+    }
+
     protected function normalizeLineBreaks(mixed $value): mixed
     {
         if (is_string($value)) {
@@ -498,15 +663,66 @@ HTML;
                 $secCtaText = !empty($props['secondaryCtaText']) ? htmlspecialchars($props['secondaryCtaText'], ENT_QUOTES, 'UTF-8') : null;
                 $secCtaLink = !empty($props['secondaryCtaLink']) ? htmlspecialchars($props['secondaryCtaLink'], ENT_QUOTES, 'UTF-8') : null;
                 $badge = !empty($props['badge']) ? '<div class="hero-badge" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem; border-radius: 9999px; background: rgba(99, 102, 241, 0.12); color: var(--primary); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; border: 1px solid rgba(99, 102, 241, 0.25); margin-bottom: 1.5rem;">' . htmlspecialchars($props['badge'], ENT_QUOTES, 'UTF-8') . '</div><br>' : '';
-                $heroImg = !empty($props['image']['src']) ? '<div class="hero-image-frame" style="margin-top: 3.5rem; max-width: 1000px; margin-left: auto; margin-right: auto; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1);"><img src="' . htmlspecialchars($props['image']['src'], ENT_QUOTES, 'UTF-8') . '" alt="' . $headline . '" style="width: 100%; height: auto; display: block;" loading="lazy"></div>' : '';
+                $heroImg = is_array($props['image'] ?? null) && !empty($props['image']['src']) ? '<div class="hero-image-frame" style="margin-top: 3.5rem; max-width: 1000px; margin-left: auto; margin-right: auto; border-radius: 16px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.1);"><img src="' . htmlspecialchars($props['image']['src'], ENT_QUOTES, 'UTF-8') . '" alt="' . $headline . '" style="width: 100%; height: auto; display: block;" loading="lazy"></div>' : '';
 
                 $actions = "<a href=\"{$ctaLink}\" class=\"btn-primary\">{$ctaText}</a>";
                 if ($secCtaText && $secCtaLink) {
                     $actions .= " <a href=\"{$secCtaLink}\" class=\"btn-secondary\">{$secCtaText}</a>";
                 }
 
+                $variant = $section['variant'] ?? 'centered';
+                $heroImage = $props['image'] ?? null;
+                $heroSrc = is_array($heroImage) ? ($heroImage['src'] ?? $heroImage['url'] ?? '') : (is_string($heroImage) ? $heroImage : '');
+                $heroAlt = is_array($heroImage) && !empty($heroImage['alt'])
+                    ? htmlspecialchars((string) $heroImage['alt'], ENT_QUOTES, 'UTF-8')
+                    : $headline;
+
+                if ($variant === 'fullbleed' && $heroSrc !== '') {
+                    // url() inside a style attribute: escape for HTML, and quote for CSS.
+                    $bgUrl = htmlspecialchars(str_replace(['"', '\\'], ['%22', '%5C'], $heroSrc), ENT_QUOTES, 'UTF-8');
+
+                    return <<<HTML
+<section id="hero" class="hero hero-fullbleed" role="img" aria-label="{$heroAlt}" style="background-image: url(&quot;{$bgUrl}&quot;);">
+    <div class="container">
+        <h1>{$headline}</h1>
+        <p>{$subheadline}</p>
+        <div class="hero-actions">
+            {$actions}
+        </div>
+    </div>
+</section>
+HTML;
+                }
+
+                if (in_array($variant, ['split_image', 'split_reverse'], true)) {
+                    $reverse = $variant === 'split_reverse' ? ' reverse' : '';
+                    $splitImg = $heroSrc !== ''
+                        ? '<div class="hero-split-image"><img src="' . htmlspecialchars($heroSrc, ENT_QUOTES, 'UTF-8') . '" alt="' . $heroAlt . '"></div>'
+                        : '';
+
+                    return <<<HTML
+<section id="hero" class="section hero hero-split{$reverse} {$bgStyle}">
+    <div class="container">
+        <div class="hero-split-grid">
+            <div>
+                {$badge}
+                <h1>{$headline}</h1>
+                <p>{$subheadline}</p>
+                <div class="hero-actions">
+                    {$actions}
+                </div>
+            </div>
+            {$splitImg}
+        </div>
+    </div>
+</section>
+HTML;
+                }
+
+                $minimal = $variant === 'minimal' ? ' hero-minimal' : '';
+
                 return <<<HTML
-<section id="hero" class="section hero {$bgStyle}">
+<section id="hero" class="section hero{$minimal} {$bgStyle}">
     <div class="container">
         {$badge}
         <h1>{$headline}</h1>
@@ -521,25 +737,32 @@ HTML;
 
             case 'statistics':
                 $title = htmlspecialchars($props['title'] ?? 'Our Impact in Numbers', ENT_QUOTES, 'UTF-8');
-                $metrics = $props['metrics'] ?? [];
+                $metrics = $props['metrics'] ?? $props['items'] ?? [];
                 $metricsHtml = '';
                 foreach ($metrics as $m) {
                     $val = htmlspecialchars($m['value'] ?? '', ENT_QUOTES, 'UTF-8');
                     $lbl = htmlspecialchars($m['label'] ?? '', ENT_QUOTES, 'UTF-8');
+                    if (($section['variant'] ?? null) === 'divided') {
+                        $metricsHtml .= "<div class=\"stats-divided-item\"><div class=\"stats-divided-value\">{$val}</div><p>{$lbl}</p></div>";
+
+                        continue;
+                    }
                     $metricsHtml .= <<<HTML
 <div class="stat-card" style="text-align: center; padding: 2rem 1.5rem; background: var(--surface); border-radius: var(--radius-lg); border: 1px solid rgba(255, 255, 255, 0.05); box-shadow: var(--shadow-sm);">
-    <div style="font-size: 2.75rem; font-weight: 800; color: var(--primary); letter-spacing: -0.03em;">{$val}</div>
+    <div class="stat-value" style="font-size: 2.75rem; font-weight: 800; color: var(--primary); letter-spacing: -0.03em;">{$val}</div>
     <div style="margin-top: 0.5rem; font-size: 0.95rem; font-weight: 500; color: var(--text-secondary);">{$lbl}</div>
 </div>
 HTML;
                 }
+                $statsGridClass = ($section['variant'] ?? null) === 'divided' ? 'stats-divided' : 'stats-grid';
+
                 return <<<HTML
 <section id="metrics" class="section {$bgStyle}">
     <div class="container">
-        <div style="text-align: center; margin-bottom: 2.5rem;">
+        <div class="stats-header">
             <h2>{$title}</h2>
         </div>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem;">
+        <div class="{$statsGridClass}">
             {$metricsHtml}
         </div>
     </div>
@@ -552,10 +775,24 @@ HTML;
                 $items = $props['items'] ?? [];
 
                 $cards = '';
-                foreach ($items as $item) {
+                $isSteps = ($section['variant'] ?? null) === 'steps';
+                $isList = ($section['variant'] ?? null) === 'list';
+                foreach ($items as $index => $item) {
                     $iTitle = htmlspecialchars($item['title'] ?? '', ENT_QUOTES, 'UTF-8');
+                    if ($isSteps) {
+                        $num = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+                        $iDesc = htmlspecialchars($item['description'] ?? '', ENT_QUOTES, 'UTF-8');
+                        $cards .= "<div class=\"steps-item\"><div class=\"steps-num\">{$num}</div><h3>{$iTitle}</h3><p>{$iDesc}</p></div>";
+
+                        continue;
+                    }
                     $iDesc = htmlspecialchars($item['description'] ?? '', ENT_QUOTES, 'UTF-8');
-                    $icon = htmlspecialchars($item['icon'] ?? 'Sparkles', ENT_QUOTES, 'UTF-8');
+                    $icon = $this->renderIcon($item['icon'] ?? null);
+                    if ($isList) {
+                        $cards .= "<div class=\"feature-list-row\"><div class=\"feature-list-icon\">{$icon}</div><div><h3>{$iTitle}</h3><p>{$iDesc}</p></div></div>";
+
+                        continue;
+                    }
                     $cards .= <<<HTML
 <div class="feature-card">
     <div class="feature-icon" style="width: 44px; height: 44px; border-radius: 10px; background: rgba(37, 99, 235, 0.1); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 1rem; font-weight: 700; font-size: 0.85rem;">
@@ -567,6 +804,8 @@ HTML;
 HTML;
                 }
 
+                $featuresGridClass = $isSteps ? 'steps-list' : ($isList ? 'feature-list' : 'features-grid');
+
                 return <<<HTML
 <section id="features" class="section {$bgStyle}">
     <div class="container">
@@ -574,7 +813,7 @@ HTML;
             <h2>{$title}</h2>
             <p>{$subtitle}</p>
         </div>
-        <div class="features-grid">
+        <div class="{$featuresGridClass}">
             {$cards}
         </div>
     </div>
@@ -586,6 +825,19 @@ HTML;
                 $desc = htmlspecialchars($props['description'] ?? '', ENT_QUOTES, 'UTF-8');
                 $btnText = htmlspecialchars($props['buttonText'] ?? $props['ctaText'] ?? 'Get Started', ENT_QUOTES, 'UTF-8');
                 $btnLink = htmlspecialchars($props['buttonLink'] ?? $props['ctaLink'] ?? '#contact', ENT_QUOTES, 'UTF-8');
+
+                if (($section['variant'] ?? null) === 'split') {
+                    return <<<HTML
+<section class="section {$bgStyle}">
+    <div class="container">
+        <div class="cta-split">
+            <div><h2>{$headline}</h2><p>{$desc}</p></div>
+            <a href="{$btnLink}" class="btn-primary cta-split-btn">{$btnText}</a>
+        </div>
+    </div>
+</section>
+HTML;
+                }
 
                 return <<<HTML
 <section class="section {$bgStyle}">
@@ -664,10 +916,18 @@ HTML;
                 ];
 
                 $itemsHtml = '';
+                $isMenu = ($section['variant'] ?? null) === 'menu';
                 foreach ($items as $item) {
                     $iName = htmlspecialchars($item['name'] ?? $item['title'] ?? '', ENT_QUOTES, 'UTF-8');
                     $iPrice = htmlspecialchars($item['price'] ?? '', ENT_QUOTES, 'UTF-8');
                     $iDesc = htmlspecialchars($item['description'] ?? '', ENT_QUOTES, 'UTF-8');
+                    if ($isMenu) {
+                        $priceHtml = $iPrice !== '' ? "<span class=\"menu-item-price\">{$iPrice}</span>" : '';
+                        $descHtml = $iDesc !== '' ? "<p>{$iDesc}</p>" : '';
+                        $itemsHtml .= "<div class=\"menu-item\"><div class=\"menu-item-head\"><h3>{$iName}</h3><span class=\"menu-item-dots\"></span>{$priceHtml}</div>{$descHtml}</div>";
+
+                        continue;
+                    }
                     $iImg = !empty($item['image']) ? '<img src="' . htmlspecialchars($item['image'], ENT_QUOTES, 'UTF-8') . '" alt="' . $iName . '" style="width: 100%; height: 160px; object-fit: cover; border-radius: 8px;">' : '';
                     $itemsHtml .= <<<HTML
 <div class="product-card">
@@ -681,6 +941,8 @@ HTML;
 HTML;
                 }
 
+                $productsGridClass = $isMenu ? 'menu-list' : 'products-grid';
+
                 return <<<HTML
 <section id="products" class="section {$bgStyle}">
     <div class="container">
@@ -688,7 +950,7 @@ HTML;
             <h2>{$title}</h2>
             <p style="color: var(--text-secondary); margin-top: 0.5rem;">{$subtitle}</p>
         </div>
-        <div class="products-grid">
+        <div class="{$productsGridClass}">
             {$itemsHtml}
         </div>
     </div>
@@ -699,17 +961,40 @@ HTML;
             case 'about':
                 $title = htmlspecialchars($props['headline'] ?? $props['title'] ?? 'Our Story', ENT_QUOTES, 'UTF-8');
                 $body = htmlspecialchars($props['subheadline'] ?? $props['body'] ?? $props['content'] ?? $props['description'] ?? '', ENT_QUOTES, 'UTF-8');
-                $img = !empty($props['image']) ? '<div class="about-image"><img src="' . htmlspecialchars($props['image'], ENT_QUOTES, 'UTF-8') . '" alt="' . $title . '" style="width: 100%; border-radius: 12px; object-fit: cover;"></div>' : '';
+                // The editor and renderer store the image as {src, alt}; older
+                // documents may hold a plain URL string.
+                $image = $props['image'] ?? null;
+                $imgSrc = is_array($image) ? ($image['src'] ?? '') : (is_string($image) ? $image : '');
+                $imgAlt = is_array($image) && !empty($image['alt'])
+                    ? htmlspecialchars((string) $image['alt'], ENT_QUOTES, 'UTF-8')
+                    : $title;
+                $img = $imgSrc !== '' ? '<div class="about-image"><img src="' . htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') . '" alt="' . $imgAlt . '" style="width: 100%; border-radius: 12px; object-fit: cover;" loading="lazy"></div>' : '';
+                $highlights = '';
+                foreach ((array) ($props['highlights'] ?? []) as $highlight) {
+                    if (is_string($highlight) && trim($highlight) !== '') {
+                        $highlights .= '<li style="margin-top: 0.5rem;">' . htmlspecialchars($highlight, ENT_QUOTES, 'UTF-8') . '</li>';
+                    }
+                }
+                if ($highlights !== '') {
+                    $highlights = '<ul style="margin-top: 1.25rem; padding-left: 1.25rem; color: var(--text-secondary);">' . $highlights . '</ul>';
+                }
+
+                // The editor shows the photo on the left unless the variant says right.
+                $imageRight = ($section['variant'] ?? null) === 'image_right';
+                $imgBefore = $imageRight ? '' : $img;
+                $imgAfter = $imageRight ? $img : '';
 
                 return <<<HTML
 <section id="about" class="section about-section {$bgStyle}">
     <div class="container">
         <div class="about-grid">
+            {$imgBefore}
             <div class="about-content">
                 <h2>{$title}</h2>
                 <p style="margin-top: 1rem; line-height: 1.7; color: var(--text-secondary);">{$body}</p>
+                {$highlights}
             </div>
-            {$img}
+            {$imgAfter}
         </div>
     </div>
 </section>
@@ -717,23 +1002,32 @@ HTML;
 
             case 'gallery':
                 $title = htmlspecialchars($props['title'] ?? 'Gallery', ENT_QUOTES, 'UTF-8');
-                $images = $props['images'] ?? [
+                // The editor saves photos in `items` ({src, caption, alt}); `images`
+                // ({url, alt}) is the older shape.
+                $images = $props['items'] ?? $props['images'] ?? [
                     ['url' => 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=600&q=80', 'alt' => 'Gallery photo 1'],
                     ['url' => 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80', 'alt' => 'Gallery photo 2'],
                     ['url' => 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=600&q=80', 'alt' => 'Gallery photo 3'],
                 ];
                 $galleryHtml = '';
+                $isMosaic = ($section['variant'] ?? null) === 'mosaic';
                 foreach ($images as $gImg) {
                     $gUrl = htmlspecialchars($gImg['url'] ?? $gImg['src'] ?? '', ENT_QUOTES, 'UTF-8');
                     $gAlt = htmlspecialchars($gImg['alt'] ?? 'Gallery image', ENT_QUOTES, 'UTF-8');
-                    $galleryHtml .= "<div class=\"gallery-item\"><img src=\"{$gUrl}\" alt=\"{$gAlt}\" style=\"width: 100%; height: 200px; object-fit: cover; border-radius: 10px;\" loading=\"lazy\"></div>";
+                    $galleryHtml .= $isMosaic
+                        ? "<div class=\"gallery-item\"><img src=\"{$gUrl}\" alt=\"{$gAlt}\" loading=\"lazy\"></div>"
+                        : "<div class=\"gallery-item\"><img src=\"{$gUrl}\" alt=\"{$gAlt}\" style=\"width: 100%; height: 200px; object-fit: cover; border-radius: 10px;\" loading=\"lazy\"></div>";
                 }
+
+                $galleryGridAttr = $isMosaic
+                    ? 'class="gallery-mosaic"'
+                    : 'style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.5rem;"';
 
                 return <<<HTML
 <section id="gallery" class="section {$bgStyle}">
     <div class="container">
         <h2>{$title}</h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
+        <div {$galleryGridAttr}>
             {$galleryHtml}
         </div>
     </div>
@@ -757,19 +1051,23 @@ HTML;
 
             case 'visit':
                 $title = htmlspecialchars($props['title'] ?? 'Visit Us', ENT_QUOTES, 'UTF-8');
-                $address = htmlspecialchars($props['address'] ?? '123 Coffee Lane, Portland, OR', ENT_QUOTES, 'UTF-8');
-                $hours = htmlspecialchars($props['hours'] ?? 'Mon - Sun: 7:00 AM - 6:00 PM', ENT_QUOTES, 'UTF-8');
-                $phone = htmlspecialchars($props['phone'] ?? '(555) 123-4567', ENT_QUOTES, 'UTF-8');
+                // Only what the owner filled in: never a made-up address or number.
+                $rows = '';
+                foreach (['address' => 'Address', 'hours' => 'Hours', 'phone' => 'Phone', 'email' => 'Email'] as $field => $label) {
+                    $value = trim((string) ($props[$field] ?? ''));
+                    if ($value === '') {
+                        continue;
+                    }
+                    $spacing = $rows === '' ? '' : ' style="margin-top: 0.5rem;"';
+                    $rows .= "<p{$spacing}><strong>{$label}:</strong> " . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '</p>';
+                }
+                $card = $rows === '' ? '' : '<div class="visit-card" style="margin-top: 1.5rem; padding: 1.5rem; background: var(--surface); border-radius: 14px; border: 1px solid rgba(0, 0, 0, 0.08);">' . $rows . '</div>';
 
                 return <<<HTML
 <section id="visit" class="section visit-section {$bgStyle}">
     <div class="container">
         <h2>{$title}</h2>
-        <div class="visit-card" style="margin-top: 1.5rem; padding: 1.5rem; background: var(--surface); border-radius: 14px; border: 1px solid rgba(0, 0, 0, 0.08);">
-            <p><strong>Address:</strong> {$address}</p>
-            <p style="margin-top: 0.5rem;"><strong>Hours:</strong> {$hours}</p>
-            <p style="margin-top: 0.5rem;"><strong>Phone:</strong> {$phone}</p>
-        </div>
+        {$card}
     </div>
 </section>
 HTML;

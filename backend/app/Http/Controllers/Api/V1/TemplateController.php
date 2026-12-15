@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use App\Services\Billing\SubscriptionEntitlementService;
+use App\Services\AI\TemplateFirstGenerator;
+use Illuminate\Support\Facades\Log;
 
 class TemplateController extends Controller
 {
@@ -96,7 +98,9 @@ class TemplateController extends Controller
             ])
             ->orderByDesc('is_featured')
             ->orderByDesc('use_count')
-            ->paginate($request->integer('per_page', 20));
+            // The app loads the whole catalog in one request; cap it so a
+            // client can't ask for an unbounded page.
+            ->paginate(min(max($request->integer('per_page', 20), 1), 100));
 
         return response()->json($templates);
     }
@@ -139,6 +143,16 @@ class TemplateController extends Controller
         $validated = $request->validate([
             'project_id' => ['required', 'uuid', 'exists:projects,id'],
             'name' => ['required', 'string', 'max:255'],
+            // Optional look chosen in the app's setup step.
+            'theme' => ['nullable', 'array'],
+            'theme.colors' => ['nullable', 'array'],
+            'theme.colors.*' => ['nullable'],
+            'theme.typography' => ['nullable', 'array'],
+            'theme.typography.headingFamily' => ['nullable', 'string', 'max:80'],
+            'theme.typography.bodyFamily' => ['nullable', 'string', 'max:80'],
+            // Language the site is written in (ISO 639-1); the template's
+            // text is translated into it.
+            'language' => ['nullable', 'string', 'regex:/^[a-z]{2}$/'],
         ]);
 
         $project = Project::findOrFail($validated['project_id']);
@@ -155,6 +169,26 @@ class TemplateController extends Controller
 
         $document = $version->document;
         $document['site']['name'] = $validated['name'];
+        if (isset($document['navigation']['logo']) && is_array($document['navigation']['logo'])) {
+            $document['navigation']['logo']['text'] = $validated['name'];
+        }
+        $document = $this->applyThemeChoice($document, $validated['theme'] ?? null);
+
+        // Templates are written in English. A failed translation still makes
+        // the site, in English, and says so: the app tells the user.
+        $translated = null;
+        $language = $validated['language'] ?? null;
+        if ($language) {
+            $generator = app(TemplateFirstGenerator::class);
+            try {
+                $document = $generator->translate($document, $language, $validated['name']);
+                $translated = true;
+            } catch (\Throwable $e) {
+                Log::warning('Template translation failed: ' . $e->getMessage());
+                $document = $generator->withLanguage($document, $language);
+                $translated = $language === 'en';
+            }
+        }
 
         $name = $validated['name'];
         $slug = Str::slug($name) . '-' . Str::random(5);
@@ -189,7 +223,59 @@ class TemplateController extends Controller
         return response()->json([
             'message' => 'Website created successfully from template.',
             'website' => $website->fresh(['project', 'currentRevision']),
+            'translated' => $translated,
         ], 201);
+    }
+
+    /**
+     * Applies the colours and fonts picked in the app's setup step. Colours
+     * must be hex values; anything else is ignored.
+     */
+    private function applyThemeChoice(array $document, ?array $theme): array
+    {
+        if (!$theme) {
+            return $document;
+        }
+
+        $hex = fn ($v) => is_string($v) && preg_match('/^#[0-9A-Fa-f]{6}$/', $v);
+        $colors = $theme['colors'] ?? null;
+        if (is_array($colors)) {
+            $clean = [];
+            foreach (['primary', 'secondary', 'accent', 'background', 'surface'] as $key) {
+                if ($hex($colors[$key] ?? null)) {
+                    $clean[$key] = $colors[$key];
+                }
+            }
+            if (is_array($colors['text'] ?? null)) {
+                foreach (['primary', 'secondary', 'inverse'] as $key) {
+                    if ($hex($colors['text'][$key] ?? null)) {
+                        $clean['text'][$key] = $colors['text'][$key];
+                    }
+                }
+            }
+            $document['site']['theme']['colors'] = array_replace_recursive(
+                $document['site']['theme']['colors'] ?? [],
+                $clean
+            );
+        }
+
+        $fonts = array_filter([
+            'headingFamily' => $theme['typography']['headingFamily'] ?? null,
+            'bodyFamily' => $theme['typography']['bodyFamily'] ?? null,
+        ], fn ($f) => is_string($f) && preg_match('/^[A-Za-z0-9 ]+$/', $f));
+        if ($fonts !== []) {
+            $document['site']['theme']['typography'] = array_merge(
+                $document['site']['theme']['typography'] ?? [],
+                $fonts
+            );
+            $typography = $document['site']['theme']['typography'];
+            $document['site']['settings']['googleFonts'] = array_values(array_unique(array_filter([
+                $typography['headingFamily'] ?? null,
+                $typography['bodyFamily'] ?? null,
+            ])));
+        }
+
+        return $document;
     }
 
     /**

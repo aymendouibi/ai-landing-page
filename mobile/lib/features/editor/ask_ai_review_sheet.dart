@@ -7,10 +7,7 @@ import 'editor_controller.dart';
 class AskAiReviewSheet extends StatelessWidget {
   final EditorController controller;
 
-  const AskAiReviewSheet({
-    super.key,
-    required this.controller,
-  });
+  const AskAiReviewSheet({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +19,9 @@ class AskAiReviewSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.5) : const Color(0x26000000),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.5)
+                : const Color(0x26000000),
             blurRadius: 24,
             offset: const Offset(0, -4),
           ),
@@ -45,7 +44,9 @@ class AskAiReviewSheet extends StatelessWidget {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF475569) : const Color(0xFFD1D5DB),
+                    color: isDark
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFD1D5DB),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -104,14 +105,18 @@ class AskAiReviewSheet extends StatelessWidget {
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                          color: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFF1F5F9),
                           shape: BoxShape.circle,
                         ),
                         alignment: Alignment.center,
                         child: Icon(
                           LucideIcons.x,
                           size: 16,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -127,25 +132,36 @@ class AskAiReviewSheet extends StatelessWidget {
                     height: 40,
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF0F172A)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => controller.aiReviewScope.value = 'No selection',
+                            onTap: () =>
+                                controller.aiReviewScope.value = 'No selection',
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
                               decoration: BoxDecoration(
-                                color: controller.aiReviewScope.value == 'No selection'
-                                    ? (isDark ? const Color(0xFF334155) : Colors.white)
+                                color:
+                                    controller.aiReviewScope.value ==
+                                        'No selection'
+                                    ? (isDark
+                                          ? const Color(0xFF334155)
+                                          : Colors.white)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(9),
-                                boxShadow: controller.aiReviewScope.value == 'No selection'
+                                boxShadow:
+                                    controller.aiReviewScope.value ==
+                                        'No selection'
                                     ? [
                                         BoxShadow(
-                                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+                                          color: Colors.black.withValues(
+                                            alpha: isDark ? 0.2 : 0.05,
+                                          ),
                                           blurRadius: 4,
                                           offset: const Offset(0, 1),
                                         ),
@@ -157,12 +173,20 @@ class AskAiReviewSheet extends StatelessWidget {
                                 'editor_ai_no_selection'.tr,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: controller.aiReviewScope.value == 'No selection'
+                                  fontWeight:
+                                      controller.aiReviewScope.value ==
+                                          'No selection'
                                       ? FontWeight.w600
                                       : FontWeight.w500,
-                                  color: controller.aiReviewScope.value == 'No selection'
-                                      ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                      : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                  color:
+                                      controller.aiReviewScope.value ==
+                                          'No selection'
+                                      ? (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))
+                                      : (isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8)),
                                 ),
                               ),
                             ),
@@ -170,18 +194,27 @@ class AskAiReviewSheet extends StatelessWidget {
                         ),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => controller.aiReviewScope.value = 'Entire website',
+                            onTap: () => controller.aiReviewScope.value =
+                                'Entire website',
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 150),
                               decoration: BoxDecoration(
-                                color: controller.aiReviewScope.value == 'Entire website'
-                                    ? (isDark ? const Color(0xFF334155) : Colors.white)
+                                color:
+                                    controller.aiReviewScope.value ==
+                                        'Entire website'
+                                    ? (isDark
+                                          ? const Color(0xFF334155)
+                                          : Colors.white)
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(9),
-                                boxShadow: controller.aiReviewScope.value == 'Entire website'
+                                boxShadow:
+                                    controller.aiReviewScope.value ==
+                                        'Entire website'
                                     ? [
                                         BoxShadow(
-                                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+                                          color: Colors.black.withValues(
+                                            alpha: isDark ? 0.2 : 0.05,
+                                          ),
                                           blurRadius: 4,
                                           offset: const Offset(0, 1),
                                         ),
@@ -193,12 +226,20 @@ class AskAiReviewSheet extends StatelessWidget {
                                 'editor_ai_entire_website'.tr,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: controller.aiReviewScope.value == 'Entire website'
+                                  fontWeight:
+                                      controller.aiReviewScope.value ==
+                                          'Entire website'
                                       ? FontWeight.w600
                                       : FontWeight.w500,
-                                  color: controller.aiReviewScope.value == 'Entire website'
-                                      ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                                      : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                  color:
+                                      controller.aiReviewScope.value ==
+                                          'Entire website'
+                                      ? (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A))
+                                      : (isDark
+                                            ? const Color(0xFF64748B)
+                                            : const Color(0xFF94A3B8)),
                                 ),
                               ),
                             ),
@@ -256,12 +297,16 @@ class AskAiReviewSheet extends StatelessWidget {
               color: isDark ? const Color(0xFF0F172A) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: const Color(0xFFC084FC).withValues(alpha: isDark ? 0.8 : 0.7),
+                color: const Color(
+                  0xFFC084FC,
+                ).withValues(alpha: isDark ? 0.8 : 0.7),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.16 : 0.08),
+                  color: const Color(
+                    0xFF8B5CF6,
+                  ).withValues(alpha: isDark ? 0.16 : 0.08),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -279,7 +324,9 @@ class AskAiReviewSheet extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: 'editor_ai_prompt_hint'.tr,
                 hintStyle: TextStyle(
-                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                  color: isDark
+                      ? const Color(0xFF64748B)
+                      : const Color(0xFF94A3B8),
                   fontSize: 14.5,
                   fontWeight: FontWeight.w400,
                 ),
@@ -319,7 +366,9 @@ class AskAiReviewSheet extends StatelessWidget {
                               s,
                               style: TextStyle(
                                 fontSize: 14,
-                                color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF0F172A),
                                 fontWeight: FontWeight.w400,
                               ),
                             ),
@@ -328,13 +377,20 @@ class AskAiReviewSheet extends StatelessWidget {
                           Icon(
                             LucideIcons.arrowUpRight,
                             size: 17,
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? const Color(0xFF64748B)
+                                : const Color(0xFF94A3B8),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  Divider(height: 1, color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9),
+                  ),
                 ],
               );
             }).toList(),
@@ -348,14 +404,21 @@ class AskAiReviewSheet extends StatelessWidget {
               onTap: controller.isAiEditing.value
                   ? null
                   : () {
-                      final text = controller.aiCustomPromptController.text.trim();
-                      controller.submitAiPrompt(text.isEmpty ? 'Switch palette to Espresso dark mode' : text);
+                      final text = controller.aiCustomPromptController.text
+                          .trim();
+                      controller.submitAiPrompt(
+                        text.isEmpty
+                            ? 'Switch palette to Espresso dark mode'
+                            : text,
+                      );
                     },
               child: Container(
                 height: 48,
                 decoration: BoxDecoration(
                   color: controller.isAiEditing.value
-                      ? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
+                      ? (isDark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFE2E8F0))
                       : (isDark ? Colors.white : const Color(0xFF0F172A)),
                   borderRadius: BorderRadius.circular(24),
                 ),
@@ -366,7 +429,9 @@ class AskAiReviewSheet extends StatelessWidget {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                       )
                     : Text(
@@ -374,7 +439,9 @@ class AskAiReviewSheet extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF0F172A) : Colors.white,
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : Colors.white,
                         ),
                       ),
               ),
@@ -411,7 +478,9 @@ class AskAiReviewSheet extends StatelessWidget {
                   height: 32,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                    color: isDark
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -472,7 +541,9 @@ class AskAiReviewSheet extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -484,7 +555,9 @@ class AskAiReviewSheet extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 decoration: TextDecoration.lineThrough,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF64748B),
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF64748B),
                                 fontWeight: FontWeight.w400,
                               ),
                             ),
@@ -492,7 +565,9 @@ class AskAiReviewSheet extends StatelessWidget {
                               text: ' → ',
                               style: TextStyle(
                                 fontSize: 13.5,
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -501,7 +576,9 @@ class AskAiReviewSheet extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                               ),
                             ),
                           ],
@@ -558,10 +635,14 @@ class AskAiReviewSheet extends StatelessWidget {
                   child: Container(
                     height: 48,
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        color: isDark ? const Color(0xFF475569) : const Color(0xFFE2E8F0),
+                        color: isDark
+                            ? const Color(0xFF475569)
+                            : const Color(0xFFE2E8F0),
                       ),
                     ),
                     alignment: Alignment.center,
@@ -658,7 +739,9 @@ class AskAiReviewSheet extends StatelessWidget {
     String paletteName = controller.getPaletteNameForDoc(targetDoc);
     for (final diff in controller.aiChangeDiffs) {
       if (diff['type'] == 'Palette') {
-        paletteName = isAfter ? (diff['new'] ?? paletteName) : (diff['old'] ?? paletteName);
+        paletteName = isAfter
+            ? (diff['new'] ?? paletteName)
+            : (diff['old'] ?? paletteName);
         break;
       }
     }
@@ -706,7 +789,10 @@ class AskAiReviewSheet extends StatelessWidget {
         matchedPreset.dot1,
       );
     } else {
-      final isDark = paletteName == 'Espresso' || paletteName == 'Charcoal' || paletteName == 'Mono';
+      final isDark =
+          paletteName == 'Espresso' ||
+          paletteName == 'Charcoal' ||
+          paletteName == 'Mono';
       bgColor = hexToColor(
         themeColors['background'] as String?,
         isDark ? const Color(0xFF1C1917) : const Color(0xFFFAF6F0),
@@ -731,7 +817,9 @@ class AskAiReviewSheet extends StatelessWidget {
     String headline = controller.getHeroHeadlineForDoc(targetDoc);
     for (final diff in controller.aiChangeDiffs) {
       if (diff['type'] == 'Headline') {
-        headline = isAfter ? (diff['new'] ?? headline) : (diff['old'] ?? headline);
+        headline = isAfter
+            ? (diff['new'] ?? headline)
+            : (diff['old'] ?? headline);
         break;
       }
     }
@@ -742,7 +830,9 @@ class AskAiReviewSheet extends StatelessWidget {
     String subheadline = controller.getHeroSubheadlineForDoc(targetDoc);
     for (final diff in controller.aiChangeDiffs) {
       if (diff['type'] == 'Description') {
-        subheadline = isAfter ? (diff['new'] ?? subheadline) : (diff['old'] ?? subheadline);
+        subheadline = isAfter
+            ? (diff['new'] ?? subheadline)
+            : (diff['old'] ?? subheadline);
         break;
       }
     }
@@ -784,11 +874,7 @@ class AskAiReviewSheet extends StatelessWidget {
                   color: textColor,
                 ),
               ),
-              Icon(
-                LucideIcons.menu,
-                size: 18,
-                color: textColor,
-              ),
+              Icon(LucideIcons.menu, size: 18, color: textColor),
             ],
           ),
           const SizedBox(height: 12),

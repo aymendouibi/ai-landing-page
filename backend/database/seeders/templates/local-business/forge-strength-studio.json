@@ -1,0 +1,236 @@
+{
+  "template": {
+    "slug": "forge-strength-studio",
+    "name": "Forge Strength",
+    "description": "High-energy site for gyms, personal trainers and fitness studios with memberships, coaching programs and a free-trial offer.",
+    "industry": "Gym & Personal Training",
+    "badge": "✦ FIRST WEEK FREE",
+    "category": "personal",
+    "preview_image": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Forge Strength",
+      "theme": {
+        "colors": {
+          "primary": "#EF4444",
+          "secondary": "#F97316",
+          "accent": "#FACC15",
+          "background": "#0B0B0F",
+          "surface": "#16161D",
+          "text": {
+            "primary": "#FAFAFA",
+            "secondary": "#A1A1AA",
+            "inverse": "#0B0B0F"
+          }
+        },
+        "typography": {
+          "headingFamily": "Barlow Condensed",
+          "bodyFamily": "Inter",
+          "headingCase": "upper"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0px",
+            "medium": "2px",
+            "large": "2px"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Forge Strength"
+      },
+      "items": [
+        {
+          "label": "Programs",
+          "href": "#programs"
+        },
+        {
+          "label": "Memberships",
+          "href": "#plans"
+        },
+        {
+          "label": "Contact",
+          "href": "#contact"
+        },
+        {
+          "label": "Free trial",
+          "href": "#cta",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Forge Strength | Gym and personal training",
+          "description": "High-energy site for gyms, personal trainers and fitness studios with memberships, coaching programs and a free-trial offer."
+        },
+        "sections": [
+          {
+            "id": "sec_gym_hero",
+            "component": "hero",
+            "props": {
+              "badge": "First week free · No contract",
+              "headline": "Get stronger.\nFeel unstoppable.",
+              "subheadline": "Coached strength classes, open gym and 1-on-1 training for every level, from first-timers to competitors.",
+              "ctaText": "Start free week",
+              "ctaLink": "#cta",
+              "secondaryCtaText": "View memberships",
+              "secondaryCtaLink": "#plans",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Gym floor with dumbbells"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 0,
+            "variant": "fullbleed"
+          },
+          {
+            "id": "sec_gym_stats",
+            "component": "statistics",
+            "props": {
+              "items": [
+                {
+                  "value": "6am–10pm",
+                  "label": "Staffed hours"
+                },
+                {
+                  "value": "40+",
+                  "label": "Classes a week"
+                },
+                {
+                  "value": "12",
+                  "label": "Certified coaches"
+                }
+              ]
+            },
+            "styles": {
+              "background": "brand"
+            },
+            "visible": true,
+            "order": 1
+          },
+          {
+            "id": "sec_gym_programs",
+            "component": "features",
+            "props": {
+              "title": "Programs that fit your week",
+              "items": [
+                {
+                  "icon": "dumbbell",
+                  "title": "Strength classes",
+                  "description": "Small groups, max 10 people, with a coach correcting your form."
+                },
+                {
+                  "icon": "heart-pulse",
+                  "title": "Conditioning",
+                  "description": "45-minute sessions to build fitness without wrecking your knees."
+                },
+                {
+                  "icon": "user-check",
+                  "title": "Personal training",
+                  "description": "A plan built around your goals, schedule and injuries."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 2
+          },
+          {
+            "id": "sec_gym_plans",
+            "component": "products",
+            "props": {
+              "title": "Memberships",
+              "subtitle": "Cancel any time. Student and family discounts available.",
+              "items": [
+                {
+                  "name": "Open gym",
+                  "price": "$39/mo",
+                  "description": "24/7 access to the gym floor and free weights.",
+                  "image": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "Unlimited classes",
+                  "price": "$89/mo",
+                  "description": "Every group class plus open gym access.",
+                  "image": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "1-on-1 coaching",
+                  "price": "$60/session",
+                  "description": "Private sessions with a certified coach.",
+                  "image": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=600&q=80"
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 3
+          },
+          {
+            "id": "sec_gym_cta",
+            "component": "cta",
+            "props": {
+              "headline": "Your first week is on us",
+              "description": "Try any class, meet the coaches and get a free movement assessment.",
+              "buttonText": "Claim free week",
+              "buttonLink": "#contact"
+            },
+            "styles": {
+              "background": "brand"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_gym_contact",
+            "component": "contact",
+            "props": {
+              "title": "Find us",
+              "description": "Free parking on site. Drop in any time during staffed hours.",
+              "phone": "(555) 016-7781",
+              "email": "coach@forgestrength.example",
+              "address": "88 Foundry Lane, Springfield"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 5
+          },
+          {
+            "id": "sec_gym_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Forge Strength Studio"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 6
+          }
+        ]
+      }
+    ]
+  }
+}

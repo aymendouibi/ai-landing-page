@@ -1,0 +1,232 @@
+{
+  "template": {
+    "slug": "fornaio-pizzeria",
+    "name": "Fornaio Pizzeria",
+    "description": "Warm, appetizing site for restaurants, pizzerias and takeaways with a menu, photo gallery, opening hours and order/reservation buttons.",
+    "industry": "Restaurant & Pizzeria",
+    "badge": "✦ WOOD-FIRED SINCE 2009",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Fornaio Pizzeria",
+      "theme": {
+        "colors": {
+          "primary": "#B91C1C",
+          "secondary": "#DC2626",
+          "accent": "#15803D",
+          "background": "#FFF8F0",
+          "surface": "#FDEBD8",
+          "text": {
+            "primary": "#2B1A12",
+            "secondary": "#6B5446",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "Lora",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0.5rem",
+            "medium": "1.25rem",
+            "large": "1.75rem"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Fornaio Pizzeria"
+      },
+      "items": [
+        {
+          "label": "Menu",
+          "href": "#menu"
+        },
+        {
+          "label": "Gallery",
+          "href": "#gallery"
+        },
+        {
+          "label": "Find us",
+          "href": "#visit"
+        },
+        {
+          "label": "Order now",
+          "href": "#visit",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Fornaio Pizzeria | Wood-fired pizza",
+          "description": "Warm, appetizing site for restaurants, pizzerias and takeaways with a menu, photo gallery, opening hours and order/reservation buttons."
+        },
+        "sections": [
+          {
+            "id": "sec_pizza_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Dine in · Takeaway · Delivery",
+              "headline": "Wood-fired pizza,\nthe way Nonna made it.",
+              "subheadline": "48-hour dough, San Marzano tomatoes and fresh mozzarella, baked in 90 seconds in our 450°C oven.",
+              "ctaText": "Order online",
+              "ctaLink": "#visit",
+              "secondaryCtaText": "See the menu",
+              "secondaryCtaLink": "#menu",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Margherita pizza with basil"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "variant": "fullbleed",
+            "order": 0
+          },
+          {
+            "id": "sec_pizza_menu",
+            "component": "products",
+            "props": {
+              "title": "Our favourites",
+              "subtitle": "Gluten-free bases and vegan cheese available on every pizza.",
+              "items": [
+                {
+                  "name": "Margherita",
+                  "price": "$14",
+                  "description": "San Marzano tomato, fior di latte, basil, olive oil."
+                },
+                {
+                  "name": "Diavola",
+                  "price": "$17",
+                  "description": "Spicy salami, chilli honey, mozzarella, oregano."
+                },
+                {
+                  "name": "Funghi e tartufo",
+                  "price": "$19",
+                  "description": "Wild mushrooms, truffle cream, parmesan, thyme."
+                },
+                {
+                  "name": "Diavola",
+                  "price": "$17",
+                  "description": "Spicy salami, fior di latte, chilli honey."
+                },
+                {
+                  "name": "Quattro Formaggi",
+                  "price": "$18",
+                  "description": "Mozzarella, gorgonzola, fontina, parmigiano."
+                },
+                {
+                  "name": "Tiramisù",
+                  "price": "$8",
+                  "description": "Made every morning with mascarpone and espresso."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 1,
+            "variant": "menu"
+          },
+          {
+            "id": "sec_pizza_story",
+            "component": "about",
+            "props": {
+              "headline": "A family recipe, three generations on",
+              "description": "Marco opened Fornaio with his grandmother's dough recipe and a secondhand oven from Naples. Fifteen years later, we still make every ball of dough by hand each morning.",
+              "highlights": [
+                "Dough rested for 48 hours",
+                "Ingredients imported from Campania",
+                "Kids eat free on Sundays"
+              ],
+              "image": {
+                "src": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80",
+                "alt": "Cosy restaurant dining room"
+              }
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "image_right"
+          },
+          {
+            "id": "sec_pizza_gallery",
+            "component": "gallery",
+            "props": {
+              "title": "From our oven",
+              "items": [
+                {
+                  "src": "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Diavola",
+                  "alt": "Pepperoni pizza"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1574126154517-d1e0d89ef734?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Fresh from the oven",
+                  "alt": "Pizza being served"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Our dining room",
+                  "alt": "Restaurant interior"
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 3,
+            "variant": "mosaic"
+          },
+          {
+            "id": "sec_pizza_visit",
+            "component": "contact",
+            "props": {
+              "title": "Come hungry",
+              "description": "Tue–Sun 12pm–10pm · Closed Mondays. Book a table or order for pickup by phone.",
+              "phone": "(555) 017-6620",
+              "email": "ciao@fornaio.example",
+              "address": "41 Market Square, Springfield"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_pizza_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Fornaio Pizzeria"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 5
+          }
+        ]
+      }
+    ]
+  }
+}

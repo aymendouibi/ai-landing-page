@@ -7,6 +7,8 @@ import '../../core/routes/app_routes.dart';
 import '../../core/services/ad_service.dart';
 import '../../core/storage/session_manager.dart';
 import '../dashboard/dashboard_controller.dart';
+import '../site_setup/site_setup_screen.dart';
+import '../site_setup/site_style_presets.dart';
 import '../profile/components/subscription_plan_sheet.dart';
 import '../subscription/subscription_view.dart';
 
@@ -72,10 +74,12 @@ class TemplatesController extends GetxController {
           final id = fallback['id']?.toString() ?? '';
           final slug = fallback['slug']?.toString() ?? '';
           final name = (fallback['name'] ?? '').toString().toLowerCase();
-          final exists = combined.any((t) =>
-              t['id']?.toString() == id ||
-              t['slug']?.toString() == slug ||
-              (t['name'] ?? '').toString().toLowerCase() == name);
+          final exists = combined.any(
+            (t) =>
+                t['id']?.toString() == id ||
+                t['slug']?.toString() == slug ||
+                (t['name'] ?? '').toString().toLowerCase() == name,
+          );
           if (!exists) {
             combined.add(fallback);
           }
@@ -112,7 +116,17 @@ class TemplatesController extends GetxController {
     // 2. Tab Filter
     final tab = activeTab.value;
     if (tab == 'For you' && query.isEmpty) {
+      // Everyday local businesses first: most people building a site here
+      // run one of these, not a startup or a luxury brand.
       final curatedSlugs = [
+        'fornaio-pizzeria',
+        'fade-and-co-barbers',
+        'smile-harbor-dental',
+        'brightnest-cleaning',
+        'forge-strength-studio',
+        'golden-crumb-bakery',
+        'hearth-realty',
+        'iris-lane-photography',
         'nexus-ai',
         'devflow',
         'lumiere-cinema',
@@ -161,7 +175,7 @@ class TemplatesController extends GetxController {
         return ind.contains('startup') ||
             ind.contains('saas') ||
             ind.contains('tech') ||
-            ind.contains('ai') ||
+            RegExp(r'\bai\b').hasMatch(ind) ||
             ind.contains('dev') ||
             ind.contains('cloud') ||
             ind.contains('fintech') ||
@@ -236,6 +250,7 @@ class TemplatesController extends GetxController {
             ind.contains('photography') ||
             ind.contains('editorial') ||
             ind.contains('identity') ||
+            cat.contains('creative') ||
             cat.contains('portfolios') ||
             cat.contains('agencies') ||
             cat.contains('photography') ||
@@ -273,20 +288,40 @@ class TemplatesController extends GetxController {
     return list;
   }
 
+  /// True while a site is being created from a template. The view shows a
+  /// blocking overlay and further taps are ignored, so one tap makes one site.
+  final isCreating = false.obs;
+
+  /// Using a template: name the site, pick colours and fonts (or keep the
+  /// template's), then the site is made and the editor opens.
   Future<void> useTemplate(Map<String, dynamic> template) async {
+    if (isCreating.value) return;
     if (isTemplateLocked(template)) {
       await SubscriptionView.open(Get.context);
       return;
     }
 
+    final doc =
+        (template['active_version']?['document'] ?? template['document']);
+    await SiteSetupScreen.open(
+      baseDocument: doc is Map
+          ? Map<String, dynamic>.from(doc)
+          : DashboardController.blankDocument(),
+      fromTemplate: true,
+      onCreate: (setup) => _createFromTemplate(template, setup),
+    );
+  }
+
+  Future<void> _createFromTemplate(
+    Map<String, dynamic> template,
+    SiteSetupResult setup,
+  ) async {
+    if (isCreating.value) return;
+    isCreating.value = true;
     try {
       final projects = await ApiClient.getProjects();
       if (projects.isEmpty) {
-        AppSnackbar.info('No workspace project found', title: 'Notice');
-        AppSnackbar.info(
-          'No workspace project found',
-          title: 'common_notice'.tr,
-        );
+        AppSnackbar.info('templates_no_project'.tr, title: 'common_notice'.tr);
         return;
       }
 
@@ -296,24 +331,23 @@ class TemplatesController extends GetxController {
         site = await ApiClient.useTemplate(
           templateId: templateId,
           projectId: projects.first.id,
-          name: '${template['name']} Site',
+          name: setup.name,
+          theme: setup.themeOverrides,
+          language: setup.language,
         );
       } catch (e) {
         if (ApiClient.isSubscriptionLimitError(e)) {
           await SubscriptionView.open(Get.context);
           return;
         }
-        site = await ApiClient.createWebsite(
-          template['name'] ?? 'New Website',
-          projects.first.id,
-        );
+        site = await ApiClient.createWebsite(setup.name, projects.first.id);
 
         final doc =
             (template['active_version']?['document'] ?? template['document'])
                 as Map<String, dynamic>?;
         if (doc != null) {
           try {
-            await ApiClient.updateWebsiteDocument(site.id, doc);
+            await ApiClient.updateWebsiteDocument(site.id, setup.applyTo(doc));
           } catch (_) {}
         }
       }
@@ -322,8 +356,15 @@ class TemplatesController extends GetxController {
         Get.find<DashboardController>().loadData();
       }
 
-      AppSnackbar.success('Website created from template!');
-      AppSnackbar.success('templates_created_success'.tr);
+      if (ApiClient.lastTemplateTranslated == false) {
+        // The site was made, but its text is still the template's English.
+        AppSnackbar.info(
+          'templates_translation_failed'.tr,
+          title: 'common_notice'.tr,
+        );
+      } else {
+        AppSnackbar.success('templates_created_success'.tr);
+      }
 
       await SessionManager.recordRecentWebsite(site.id);
       AdService.instance.deferVideoAd(adTag: 'create_template_website');
@@ -333,8 +374,10 @@ class TemplatesController extends GetxController {
         await SubscriptionView.open(Get.context);
         return;
       }
-      AppSnackbar.error('Failed to use template: $e', title: 'Error');
-      AppSnackbar.error('Failed to use template: $e', title: 'common_error'.tr);
+      debugPrint('useTemplate failed: $e');
+      AppSnackbar.error('templates_create_failed'.tr, title: 'common_error'.tr);
+    } finally {
+      isCreating.value = false;
     }
   }
 
@@ -2269,7 +2312,8 @@ class TemplatesController extends GetxController {
                 'order': 2,
                 'props': {
                   'title': 'Battle-Tested at Scale',
-                  'subtitle': 'Trusted by the world\'s fastest-growing developer teams.',
+                  'subtitle':
+                      'Trusted by the world\'s fastest-growing developer teams.',
                   'items': [
                     {'value': '200ms', 'label': 'Average Cold Start'},
                     {'value': '4.2M+', 'label': 'Preview Branches Deployed'},
@@ -2284,7 +2328,8 @@ class TemplatesController extends GetxController {
                 'order': 3,
                 'props': {
                   'title': 'Predictable Pricing for Fast Teams',
-                  'subtitle': 'Start free on hobby branches. Scale with your engineering roadmap.',
+                  'subtitle':
+                      'Start free on hobby branches. Scale with your engineering roadmap.',
                   'items': [
                     {
                       'name': 'Hobby',
@@ -2301,7 +2346,8 @@ class TemplatesController extends GetxController {
                     {
                       'name': 'Startup Pro',
                       'price': '\$49 / month',
-                      'description': 'For high-velocity startups and scaling teams.',
+                      'description':
+                          'For high-velocity startups and scaling teams.',
                       'badge': 'MOST POPULAR',
                       'buttonText': 'Start 14-Day Trial',
                       'features': [
@@ -2333,7 +2379,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 DevFlow Cloud, Inc. Built for developers.',
+                  'copyright':
+                      '© 2026 DevFlow Cloud, Inc. Built for developers.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -2427,7 +2474,8 @@ class TemplatesController extends GetxController {
                 'order': 1,
                 'props': {
                   'title': 'Precision Biology Meets Machine Learning',
-                  'subtitle': 'Transform complex physiological signals into simple daily decisions.',
+                  'subtitle':
+                      'Transform complex physiological signals into simple daily decisions.',
                   'items': [
                     {
                       'icon': '🧬',
@@ -2457,7 +2505,8 @@ class TemplatesController extends GetxController {
                 'order': 2,
                 'props': {
                   'title': 'Proven Clinical Outcomes',
-                  'subtitle': 'Validated across 12,000+ member clinical trials.',
+                  'subtitle':
+                      'Validated across 12,000+ member clinical trials.',
                   'items': [
                     {'value': '89%', 'label': 'Reduced Daily Fatigue'},
                     {'value': '3.4x', 'label': 'Sustained Morning Focus'},
@@ -2484,7 +2533,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 4,
                 'props': {
-                  'copyright': '© 2026 Pulse Health AI. Medical grade intelligence.',
+                  'copyright':
+                      '© 2026 Pulse Health AI. Medical grade intelligence.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -2557,7 +2607,8 @@ class TemplatesController extends GetxController {
                 'order': 0,
                 'props': {
                   'badge': '✦ STANFORD NEUROSCIENCE · NYT BESTSELLER',
-                  'headline': 'Demystifying High-Performance\nCognition & Focus.',
+                  'headline':
+                      'Demystifying High-Performance\nCognition & Focus.',
                   'subheadline':
                       'Bridging molecular neuroscience and executive leadership. Author of the international bestseller "The Focused Mind" read by over 500,000 decision makers.',
                   'ctaText': 'Book Keynote Lecture',
@@ -2578,7 +2629,8 @@ class TemplatesController extends GetxController {
                 'order': 1,
                 'props': {
                   'title': 'Signature Keynote Lectures',
-                  'subtitle': 'Equipping global audiences with practical cognitive frameworks.',
+                  'subtitle':
+                      'Equipping global audiences with practical cognitive frameworks.',
                   'items': [
                     {
                       'icon': '🎯',
@@ -2608,7 +2660,8 @@ class TemplatesController extends GetxController {
                 'order': 2,
                 'props': {
                   'title': 'About Dr. Vance',
-                  'subtitle': 'Over fifteen years investigating attentional mechanics.',
+                  'subtitle':
+                      'Over fifteen years investigating attentional mechanics.',
                   'body':
                       'Marcus Vance holds a Ph.D. in Cognitive Neurobiology from Oxford and currently directs research initiatives at Stanford. His essays have appeared in Nature, Harvard Business Review, and The Atlantic. He consults regularly with Fortune 100 executives and top-tier athletics programs on human potential.',
                   'image':
@@ -2680,10 +2733,7 @@ class TemplatesController extends GetxController {
                 'inverse': '#121316',
               },
             },
-            'typography': {
-              'headingFamily': 'Inter',
-              'bodyFamily': 'Inter',
-            },
+            'typography': {'headingFamily': 'Inter', 'bodyFamily': 'Inter'},
           },
         },
         'navigation': {
@@ -2692,7 +2742,11 @@ class TemplatesController extends GetxController {
             {'label': 'Projects', 'href': '#projects'},
             {'label': 'Articles', 'href': '#articles'},
             {'label': 'Stack', 'href': '#stack'},
-            {'label': 'GitHub ↗', 'href': 'https://github.com', 'type': 'button'},
+            {
+              'label': 'GitHub ↗',
+              'href': 'https://github.com',
+              'type': 'button',
+            },
           ],
         },
         'pages': [
@@ -2707,7 +2761,8 @@ class TemplatesController extends GetxController {
                 'order': 0,
                 'props': {
                   'badge': '✦ STAFF ENGINEER · OPEN SOURCE CREATOR',
-                  'headline': 'High-Performance Systems\nand Open Source Tools.',
+                  'headline':
+                      'High-Performance Systems\nand Open Source Tools.',
                   'subheadline':
                       'Ex-systems architect crafting developer-first terminal tools, high-throughput network engines, and CLI utilities in Rust and Go.',
                   'ctaText': 'Explore GitHub Tools',
@@ -2728,7 +2783,8 @@ class TemplatesController extends GetxController {
                 'order': 1,
                 'props': {
                   'title': 'Featured Open Source Projects',
-                  'subtitle': 'Downloaded over 2.4 million times across crates.io and homebrew.',
+                  'subtitle':
+                      'Downloaded over 2.4 million times across crates.io and homebrew.',
                   'items': [
                     {
                       'icon': '⚡',
@@ -2758,7 +2814,8 @@ class TemplatesController extends GetxController {
                 'order': 2,
                 'props': {
                   'title': 'Community Impact',
-                  'subtitle': 'Building in public with full open source transparency.',
+                  'subtitle':
+                      'Building in public with full open source transparency.',
                   'items': [
                     {'value': '250K+', 'label': 'Active Developers'},
                     {'value': '14.8K', 'label': 'GitHub Stars'},
@@ -2785,7 +2842,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 4,
                 'props': {
-                  'copyright': '© 2026 Kai Thorne. Open source software for all.',
+                  'copyright':
+                      '© 2026 Kai Thorne. Open source software for all.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -2858,7 +2916,8 @@ class TemplatesController extends GetxController {
                 'order': 0,
                 'props': {
                   'badge': '✦ \$4.8B AUM · PRIVATE EQUITY & WEALTH ADVISORY',
-                  'headline': 'Disciplined Capital.\nMulti-Generational Growth.',
+                  'headline':
+                      'Disciplined Capital.\nMulti-Generational Growth.',
                   'subheadline':
                       'Institutional private equity and family office fiduciary advisory. Partnering with visionary founders and institutional funds to compound generational wealth.',
                   'ctaText': 'Schedule Advisory Consultation',
@@ -2879,7 +2938,8 @@ class TemplatesController extends GetxController {
                 'order': 1,
                 'props': {
                   'title': 'Core Investment Practices',
-                  'subtitle': 'Decades of disciplined capital deployment across asymmetric market cycles.',
+                  'subtitle':
+                      'Decades of disciplined capital deployment across asymmetric market cycles.',
                   'items': [
                     {
                       'icon': '📊',
@@ -2909,7 +2969,8 @@ class TemplatesController extends GetxController {
                 'order': 2,
                 'props': {
                   'title': 'Proven Track Record',
-                  'subtitle': 'Demonstrated risk-adjusted performance across 18 consecutive years.',
+                  'subtitle':
+                      'Demonstrated risk-adjusted performance across 18 consecutive years.',
                   'items': [
                     {'value': '\$4.8B+', 'label': 'Assets Under Management'},
                     {'value': '22.4%', 'label': 'Historical Net IRR'},
@@ -2936,7 +2997,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 4,
                 'props': {
-                  'copyright': '© 2026 Apex Capital Partners LLP. Member FINRA / SIPC.',
+                  'copyright':
+                      '© 2026 Apex Capital Partners LLP. Member FINRA / SIPC.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -3127,7 +3189,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 Lumière Cinema Productions SAS. Paris · New York · Tokyo.',
+                  'copyright':
+                      '© 2026 Lumière Cinema Productions SAS. Paris · New York · Tokyo.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -3318,7 +3381,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 Terrain Outdoors Co. Chamonix · Boulder · Innsbruck.',
+                  'copyright':
+                      '© 2026 Terrain Outdoors Co. Chamonix · Boulder · Innsbruck.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -3509,7 +3573,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 Noor Atelier Joaillerie. Place Vendôme, Paris · Milan · Dubai.',
+                  'copyright':
+                      '© 2026 Noor Atelier Joaillerie. Place Vendôme, Paris · Milan · Dubai.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -3700,7 +3765,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 Vela Sailing Co. Port Hercule, Monaco · Athens · Road Town.',
+                  'copyright':
+                      '© 2026 Vela Sailing Co. Port Hercule, Monaco · Athens · Road Town.',
                 },
                 'styles': {'background': 'surface'},
               },
@@ -3891,7 +3957,8 @@ class TemplatesController extends GetxController {
                 'component': 'footer',
                 'order': 5,
                 'props': {
-                  'copyright': '© 2026 Ora Mindful Technologies, Inc. San Francisco · Zurich.',
+                  'copyright':
+                      '© 2026 Ora Mindful Technologies, Inc. San Francisco · Zurich.',
                 },
                 'styles': {'background': 'surface'},
               },

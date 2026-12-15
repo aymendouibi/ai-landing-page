@@ -1,0 +1,239 @@
+{
+  "template": {
+    "slug": "fade-and-co-barbers",
+    "name": "Fade & Co.",
+    "description": "Bold, dark barbershop site with services and prices, a photo gallery, opening hours and one-tap booking.",
+    "industry": "Barbershop & Grooming",
+    "badge": "✦ WALK-INS WELCOME",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Fade & Co.",
+      "theme": {
+        "colors": {
+          "primary": "#C8A24A",
+          "secondary": "#E0C27A",
+          "accent": "#8C6D2C",
+          "background": "#111111",
+          "surface": "#1C1C1C",
+          "text": {
+            "primary": "#F5F1E8",
+            "secondary": "#A8A29E",
+            "inverse": "#111111"
+          }
+        },
+        "typography": {
+          "headingFamily": "Oswald",
+          "bodyFamily": "Inter",
+          "headingCase": "upper"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0px",
+            "medium": "2px",
+            "large": "2px"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Fade & Co."
+      },
+      "items": [
+        {
+          "label": "Services",
+          "href": "#services"
+        },
+        {
+          "label": "Gallery",
+          "href": "#gallery"
+        },
+        {
+          "label": "Visit",
+          "href": "#visit"
+        },
+        {
+          "label": "Book",
+          "href": "#visit",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Fade & Co. | Barbershop",
+          "description": "Bold, dark barbershop site with services and prices, a photo gallery, opening hours and one-tap booking."
+        },
+        "sections": [
+          {
+            "id": "sec_barber_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Walk-ins welcome · Open 7 days",
+              "headline": "Sharp cuts.\nNo waiting around.",
+              "subheadline": "Classic fades, beard trims and hot-towel shaves by barbers who take their time. Book online in 30 seconds.",
+              "ctaText": "Book a chair",
+              "ctaLink": "#visit",
+              "secondaryCtaText": "See prices",
+              "secondaryCtaLink": "#services",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Barbershop interior with leather chairs"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "variant": "fullbleed",
+            "order": 0
+          },
+          {
+            "id": "sec_barber_services",
+            "component": "products",
+            "props": {
+              "title": "Services & prices",
+              "subtitle": "Every cut includes a wash, a hot towel and a styling finish.",
+              "items": [
+                {
+                  "name": "Classic cut",
+                  "price": "$30",
+                  "description": "Scissor or clipper cut, styled the way you like it."
+                },
+                {
+                  "name": "Skin fade",
+                  "price": "$35",
+                  "description": "Seamless fade from skin, finished with a straight-razor line-up."
+                },
+                {
+                  "name": "Hot-towel shave",
+                  "price": "$28",
+                  "description": "Straight-razor shave with hot towels and a cooling balm."
+                },
+                {
+                  "name": "Kids' cut (under 12)",
+                  "price": "$22",
+                  "description": "Patient barbers, a lollipop at the end."
+                },
+                {
+                  "name": "Head shave",
+                  "price": "$30",
+                  "description": "Straight razor, hot towel, cooling balm."
+                },
+                {
+                  "name": "Line-up & edge",
+                  "price": "$15",
+                  "description": "Crisp hairline and neckline between cuts."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 1,
+            "variant": "menu"
+          },
+          {
+            "id": "sec_barber_gallery",
+            "component": "gallery",
+            "props": {
+              "title": "Fresh from the chair",
+              "items": [
+                {
+                  "src": "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Textured crop",
+                  "alt": "Barber cutting hair"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Fade & beard",
+                  "alt": "Fade haircut with beard trim"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Hot-towel shave",
+                  "alt": "Straight razor shave"
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "mosaic"
+          },
+          {
+            "id": "sec_barber_why",
+            "component": "features",
+            "props": {
+              "title": "Why regulars keep coming back",
+              "items": [
+                {
+                  "icon": "clock",
+                  "title": "On time, every time",
+                  "description": "Book a slot and sit down when you arrive. No 40-minute wait."
+                },
+                {
+                  "icon": "scissors",
+                  "title": "Barbers, not trainees",
+                  "description": "Every barber here has at least five years behind the chair."
+                },
+                {
+                  "icon": "coffee",
+                  "title": "Coffee's on us",
+                  "description": "Fresh espresso or a cold drink while you wait."
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 3
+          },
+          {
+            "id": "sec_barber_visit",
+            "component": "contact",
+            "props": {
+              "title": "Visit the shop",
+              "description": "Mon–Fri 9am–8pm · Sat 8am–6pm · Sun 10am–4pm. Walk in or call ahead.",
+              "phone": "(555) 014-2290",
+              "email": "hello@fadeandco.example",
+              "address": "214 Main Street, Springfield"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_barber_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Fade & Co. Barbers"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          }
+        ]
+      }
+    ]
+  }
+}

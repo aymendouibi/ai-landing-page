@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -77,14 +76,17 @@ class EditorCanvasView extends StatelessWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    if (constraints.maxHeight <= 1 || constraints.maxWidth <= 1) {
+                    if (constraints.maxHeight <= 1 ||
+                        constraints.maxWidth <= 1) {
                       return const SizedBox.shrink();
                     }
                     if (controller.isLoading.value ||
                         controller.webViewController == null) {
                       return Center(
                         child: CircularProgressIndicator(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                         ),
                       );
                     }
@@ -165,39 +167,37 @@ class DesktopBrowserBar extends StatelessWidget {
             child: Center(
               child: InkWell(
                 borderRadius: BorderRadius.circular(6),
-                onTap: () {
-                  final url = controller.liveSiteUrl;
-                  Clipboard.setData(ClipboardData(text: url));
-                  Get.snackbar(
-                    'editor_view_live_site'.tr,
-                    '${'editor_site_link_copied'.tr}: $url',
-                    snackPosition: SnackPosition.BOTTOM,
-                    duration: const Duration(seconds: 3),
-                    backgroundColor: const Color(0xFF0F172A),
-                    colorText: Colors.white,
-                    margin: const EdgeInsets.all(16),
-                    borderRadius: 12,
-                  );
-                },
+                onTap: controller.copyLiveLink,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: isDark ? const Color(0xFF0F172A) : Colors.white,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0),
                     ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.globe, size: 11, color: Color(0xFF10B981)),
+                      const Icon(
+                        LucideIcons.globe,
+                        size: 11,
+                        color: Color(0xFF10B981),
+                      ),
                       const SizedBox(width: 5),
                       Text(
                         controller.siteDomain,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -214,4 +214,3 @@ class DesktopBrowserBar extends StatelessWidget {
     );
   }
 }
-

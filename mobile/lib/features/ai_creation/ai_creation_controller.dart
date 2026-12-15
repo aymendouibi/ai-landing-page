@@ -157,7 +157,7 @@ class AiCreationController extends GetxController {
 
       await SessionManager.recordRecentWebsite(websiteId);
       AdService.instance.deferVideoAd(adTag: 'ai_website_created');
-      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': websiteId});
+      Get.offNamed(AppRoutes.editor, arguments: {'websiteId': websiteId, 'justCreated': true});
     } catch (e) {
       if (ApiClient.isSubscriptionLimitError(e)) {
         SubscriptionView.open();

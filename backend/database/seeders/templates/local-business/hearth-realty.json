@@ -1,0 +1,244 @@
+{
+  "template": {
+    "slug": "hearth-realty",
+    "name": "Hearth Realty",
+    "description": "Elegant site for real estate agents and agencies with featured listings, a free home valuation offer and local track record.",
+    "industry": "Real Estate Agent",
+    "badge": "✦ LOCAL EXPERT",
+    "category": "business",
+    "preview_image": "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Hearth Realty",
+      "theme": {
+        "colors": {
+          "primary": "#1E3A5F",
+          "secondary": "#2F5D8A",
+          "accent": "#C9A227",
+          "background": "#FBFAF7",
+          "surface": "#F1EEE6",
+          "text": {
+            "primary": "#1A202C",
+            "secondary": "#5A6270",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "Playfair Display",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0px",
+            "medium": "0px",
+            "large": "4px"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Hearth Realty"
+      },
+      "items": [
+        {
+          "label": "Listings",
+          "href": "#listings"
+        },
+        {
+          "label": "Selling",
+          "href": "#selling"
+        },
+        {
+          "label": "About",
+          "href": "#about"
+        },
+        {
+          "label": "Free valuation",
+          "href": "#contact",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Hearth Realty | Real estate agent",
+          "description": "Elegant site for real estate agents and agencies with featured listings, a free home valuation offer and local track record."
+        },
+        "sections": [
+          {
+            "id": "sec_realty_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Springfield's top-rated agent",
+              "headline": "Find the home\nthat fits your life.",
+              "subheadline": "Buying or selling, you get a local expert who answers the phone, knows every street and negotiates hard for you.",
+              "ctaText": "Get a free valuation",
+              "ctaLink": "#contact",
+              "secondaryCtaText": "Browse listings",
+              "secondaryCtaLink": "#listings",
+              "image": {
+                "src": "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80",
+                "alt": "Modern white house with a pool"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 0,
+            "variant": "split_reverse"
+          },
+          {
+            "id": "sec_realty_stats",
+            "component": "statistics",
+            "props": {
+              "items": [
+                {
+                  "value": "180+",
+                  "label": "Homes sold"
+                },
+                {
+                  "value": "21 days",
+                  "label": "Average time to sell"
+                },
+                {
+                  "value": "102%",
+                  "label": "Of asking price, on average"
+                }
+              ]
+            },
+            "styles": {
+              "background": "dark"
+            },
+            "visible": true,
+            "order": 1
+          },
+          {
+            "id": "sec_realty_listings",
+            "component": "products",
+            "props": {
+              "title": "Featured listings",
+              "subtitle": "A few of the homes on the market right now.",
+              "items": [
+                {
+                  "name": "Modern villa with pool",
+                  "price": "$1,250,000",
+                  "description": "4 bed · 3 bath · 3,100 sq ft. Open-plan living and a south-facing garden.",
+                  "image": "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "Family home near the park",
+                  "price": "$685,000",
+                  "description": "3 bed · 2 bath · 1,900 sq ft. Walk to schools, shops and the station.",
+                  "image": "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=600&q=80"
+                },
+                {
+                  "name": "Architect-designed retreat",
+                  "price": "$940,000",
+                  "description": "4 bed · 2.5 bath · 2,600 sq ft. Floor-to-ceiling glass and mature trees.",
+                  "image": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80"
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 2
+          },
+          {
+            "id": "sec_realty_selling",
+            "component": "features",
+            "props": {
+              "title": "Selling? Here's how I help",
+              "items": [
+                {
+                  "icon": "home",
+                  "title": "Honest pricing",
+                  "description": "A valuation based on real local sales, not a number to win your listing."
+                },
+                {
+                  "icon": "camera",
+                  "title": "Pro photos & video",
+                  "description": "Professional photography and a video tour included with every listing."
+                },
+                {
+                  "icon": "handshake",
+                  "title": "Tough negotiating",
+                  "description": "I handle offers, inspections and paperwork until the keys change hands."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 3,
+            "variant": "steps"
+          },
+          {
+            "id": "sec_realty_about",
+            "component": "about",
+            "props": {
+              "headline": "Hi, I'm Jordan Reyes",
+              "description": "I've lived in Springfield for 20 years and sold homes here for 12. I work with a small team so you always deal with me directly.",
+              "highlights": [
+                "Licensed realtor since 2014",
+                "Fluent in English and Spanish",
+                "Available evenings and weekends"
+              ],
+              "image": {
+                "src": "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=900&q=80",
+                "alt": "House keys next to a model house"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4,
+            "variant": "image_right"
+          },
+          {
+            "id": "sec_realty_contact",
+            "component": "contact",
+            "props": {
+              "title": "What's your home worth?",
+              "description": "Get a free, no-pressure valuation within 48 hours.",
+              "phone": "(555) 019-2050",
+              "email": "jordan@hearthrealty.example",
+              "address": "12 Oak Avenue, Springfield"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          },
+          {
+            "id": "sec_realty_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Hearth Realty"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 6
+          }
+        ]
+      }
+    ]
+  }
+}

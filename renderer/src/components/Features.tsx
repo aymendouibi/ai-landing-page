@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import * as LucideIcons from 'lucide-react';
 import { getSectionStyleProps, getHeadlineStyle } from '../styles/sectionStyles';
 
@@ -22,7 +23,8 @@ interface FeaturesProps {
 export const Features: React.FC<FeaturesProps> = ({ variant = 'grid_3col', props, styles = {} }) => {
   const items = props.items || [];
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const headerMargin =
     textAlign === 'left'
       ? '0 auto 4rem 0'
@@ -61,6 +63,29 @@ export const Features: React.FC<FeaturesProps> = ({ variant = 'grid_3col', props
           </div>
         )}
 
+        {variant === 'list' ? (
+          <div className="feature-list">
+            {items.map((item, idx) => (
+              <div key={idx} className="feature-list-row">
+                <div className="feature-list-icon">{renderIcon(item.icon)}</div>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p className="text-body">{item.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : variant === 'steps' ? (
+          <div className="steps-list">
+            {items.map((item, idx) => (
+              <div key={idx} className="steps-item">
+                <div className="steps-num">{String(idx + 1).padStart(2, '0')}</div>
+                <h3>{item.title}</h3>
+                <p className="text-body">{item.description}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div
           style={{
             display: 'grid',
@@ -101,6 +126,7 @@ export const Features: React.FC<FeaturesProps> = ({ variant = 'grid_3col', props
             </div>
           ))}
         </div>
+        )}
       </div>
     </div>
   );

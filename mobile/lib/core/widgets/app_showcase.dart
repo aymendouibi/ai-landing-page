@@ -87,13 +87,16 @@ class AppShowcase {
             } catch (_) {}
           }
 
+          // ShowcaseView is still iterating its callback lists when these
+          // run, so removing them synchronously throws "Concurrent
+          // modification during iteration". Remove them afterwards.
           finishCb = () {
-            cleanup();
+            Future.microtask(cleanup);
             onFinish();
           };
 
           dismissCb = (key) {
-            cleanup();
+            Future.microtask(cleanup);
             onFinish();
           };
 

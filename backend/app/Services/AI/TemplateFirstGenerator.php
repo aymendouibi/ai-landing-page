@@ -6,6 +6,7 @@ use App\Enums\TemplateStatus;
 use App\Models\Template;
 use App\Services\AI\Prompts\PromptHelper;
 use App\Services\AI\Prompts\TemplateCopyPrompt;
+use App\Services\AI\Prompts\TemplateTranslatePrompt;
 use App\Services\AI\Prompts\TemplateSelectionPrompt;
 use App\Services\Documents\DocumentValidator;
 use Illuminate\Support\Collection;
@@ -77,19 +78,13 @@ class TemplateFirstGenerator
         $copyResponse = $this->client->chatCompletion(
             messages: TemplateCopyPrompt::build($userPrompt, $businessName, $industry, $template->name, $language, $entries),
             preferredModel: $model,
-            jsonMode: true
+            jsonMode: true,
+            accept: fn (string $content) => $this->isCompleteCopy($this->copyTexts($content), $entries)
         );
         $tokens += ($copyResponse['tokens_input'] ?? 0) + ($copyResponse['tokens_output'] ?? 0);
-        $copy = $this->safeJson($copyResponse['content'] ?? '');
-        $texts = is_array($copy['texts'] ?? null) ? $copy['texts'] : $copy;
+        $texts = $this->copyTexts($copyResponse['content'] ?? '');
 
-        // Leaving most of the template's original words in place would show
-        // another business's copy, so treat a mostly-empty answer as a failure.
-        $answered = count(array_filter(
-            array_keys($entries),
-            fn (int $i) => is_string($texts['c' . $i] ?? null) && trim($texts['c' . $i]) !== ''
-        ));
-        if ($entries !== [] && $answered < count($entries) * 0.6) {
+        if (!$this->isCompleteCopy($texts, $entries)) {
             throw new \RuntimeException('The AI returned incomplete website copy. Please try again.');
         }
 
@@ -97,6 +92,7 @@ class TemplateFirstGenerator
         $report(85);
         $document = $this->extractor->apply($document, $entries, $texts);
         $document = $this->extractor->neutralizeExternalLinks($document);
+        $document = $this->extractor->replaceContactDetails($document, $userPrompt);
         $document = $this->finalize($document, $businessName, $languageCode);
 
         $this->validator->validate($document);
@@ -114,6 +110,92 @@ class TemplateFirstGenerator
                 'template' => $template->slug,
             ],
         ];
+    }
+
+    /** Languages the app offers for a new site, by ISO 639-1 code. */
+    public const LANGUAGES = [
+        'en' => 'English', 'fr' => 'French', 'es' => 'Spanish', 'de' => 'German',
+        'pt' => 'Portuguese', 'it' => 'Italian', 'nl' => 'Dutch', 'ar' => 'Arabic',
+        'tr' => 'Turkish', 'ru' => 'Russian', 'pl' => 'Polish', 'ja' => 'Japanese',
+        'zh' => 'Chinese (Simplified)', 'ko' => 'Korean', 'hi' => 'Hindi', 'id' => 'Indonesian',
+    ];
+
+    /**
+     * Sets the site's language and translates the template's text into it.
+     * Throws when the AI can't translate; the caller keeps the original text.
+     *
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    public function translate(array $document, string $languageCode, string $businessName): array
+    {
+        $document = $this->withLanguage($document, $languageCode);
+        $language = self::LANGUAGES[$languageCode] ?? null;
+        if ($language === null || $languageCode === 'en') {
+            return $document;
+        }
+
+        // A site made from a template keeps its testimonials, so they are
+        // translated too.
+        $entries = $this->extractor->extract($document, includeHidden: true);
+        if ($entries === []) {
+            return $document;
+        }
+
+        $response = $this->client->chatCompletion(
+            messages: TemplateTranslatePrompt::build($language, $businessName, $entries),
+            preferredModel: $this->modelSelector->getModelForTask('document_generation'),
+            jsonMode: true,
+            accept: fn (string $content) => $this->isCompleteCopy($this->copyTexts($content), $entries)
+        );
+        $texts = $this->copyTexts($response['content'] ?? '');
+        if (!$this->isCompleteCopy($texts, $entries)) {
+            throw new \RuntimeException('The AI returned an incomplete translation.');
+        }
+
+        return $this->extractor->apply($document, $entries, $texts);
+    }
+
+    /**
+     * @param array<string, mixed> $document
+     * @return array<string, mixed>
+     */
+    public function withLanguage(array $document, string $languageCode): array
+    {
+        $languageCode = $this->languageCode($languageCode);
+        $document['site']['settings'] = array_merge($document['site']['settings'] ?? [], [
+            'language' => $languageCode,
+            'direction' => in_array($languageCode, self::RTL_LANGUAGES, true) ? 'rtl' : 'ltr',
+        ]);
+
+        return $document;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function copyTexts(string $content): array
+    {
+        $copy = $this->safeJson($content);
+
+        return is_array($copy['texts'] ?? null) ? $copy['texts'] : $copy;
+    }
+
+    /**
+     * Leaving most of the template's original words in place would show another
+     * business's copy, so a mostly-empty answer counts as a failure.
+     *
+     * @param array<string, mixed> $texts
+     * @param array<int, mixed> $entries
+     */
+    protected function isCompleteCopy(array $texts, array $entries): bool
+    {
+        $answered = count(array_filter(
+            array_keys($entries),
+            fn (int $i) => is_string($texts['c' . $i] ?? null) && trim($texts['c' . $i]) !== ''
+        ));
+
+        return $entries === [] || $answered >= count($entries) * 0.6;
     }
 
     /**

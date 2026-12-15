@@ -37,14 +37,18 @@ class ApiClient {
         msg.contains('custom_domains');
   }
 
-  static const bool useLocalBackend =
-      bool.fromEnvironment('USE_LOCAL_BACKEND', defaultValue: false);
+  static const bool useLocalBackend = bool.fromEnvironment(
+    'USE_LOCAL_BACKEND',
+    defaultValue: false,
+  );
 
   static String get baseUrl {
     const customUrl = String.fromEnvironment('API_BASE_URL');
     if (customUrl.isNotEmpty) return customUrl;
     if (useLocalBackend) {
-      return Platform.isAndroid ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000';
+      return Platform.isAndroid
+          ? 'http://10.0.2.2:8000'
+          : 'http://127.0.0.1:8000';
     }
     return 'https://api.ai-landing-page.xyz';
   }
@@ -132,11 +136,7 @@ class ApiClient {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
       },
-      body: jsonEncode({
-        'name': name,
-        'email': email,
-        'password': password,
-      }),
+      body: jsonEncode({'name': name, 'email': email, 'password': password}),
     );
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -264,7 +264,10 @@ class ApiClient {
     return [];
   }
 
-  static Future<Project?> createProject(String name, {String? description}) async {
+  static Future<Project?> createProject(
+    String name, {
+    String? description,
+  }) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/api/v1/projects'),
@@ -402,9 +405,6 @@ class ApiClient {
     }
   }
 
-  static const String openRouterApiKey =
-      String.fromEnvironment('OPENROUTER_API_KEY', defaultValue: '');
-
   static Future<Map<String, dynamic>> aiEdit({
     String? websiteId,
     required String instruction,
@@ -478,78 +478,44 @@ class ApiClient {
       };
     }
 
-    // 1. Try Laravel backend first
+    final body = <String, dynamic>{
+      'instruction': instruction,
+      if (websiteId != null && websiteId.isNotEmpty) 'website_id': websiteId,
+      'target_section_id': ?targetSectionId,
+      'document': ?document,
+    };
+
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/api/v1/ai/edit'),
+          headers: await _headers(),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 70));
+
+    Map<String, dynamic> data = {};
     try {
-      final body = <String, dynamic>{
-        'instruction': instruction,
-        if (websiteId != null && websiteId.isNotEmpty) 'website_id': websiteId,
-        'target_section_id': ?targetSectionId,
-        'document': ?document,
-      };
+      data = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {}
 
-      final response = await http
-          .post(
-            Uri.parse('$baseUrl/api/v1/ai/edit'),
-            headers: await _headers(),
-            body: jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: 40));
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        if (data['document'] != null || data['website'] != null) {
-          return data;
-        }
-      } else if (response.statusCode == 403) {
-        try {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          if (data['error'] == 'subscription_limit_exceeded' ||
-              data['entitlement']?['upgrade_required'] == true) {
-            throw SubscriptionLimitException(
-              data['message']?.toString() ?? 'AI edit quota exceeded.',
-              metric: data['entitlement']?['metric']?.toString(),
-              limit: (data['entitlement']?['limit'] as num?)?.toInt(),
-              current: (data['entitlement']?['current'] as num?)?.toInt(),
-            );
-          }
-        } catch (e) {
-          if (e is SubscriptionLimitException) rethrow;
-        }
-      }
-    } catch (e) {
-      if (e is SubscriptionLimitException) rethrow;
-      // If backend is unreachable, fallback to direct OpenRouter API
+    if (response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        (data['document'] != null || data['website'] != null)) {
+      return data;
     }
 
-    // 2. Direct OpenRouter API call using configured API key
-    return await callOpenRouterDirectly(
-      instruction: instruction,
-      document: document,
-      targetSectionId: targetSectionId,
-    );
-  }
+    if (response.statusCode == 403 &&
+        (data['error'] == 'subscription_limit_exceeded' ||
+            data['entitlement']?['upgrade_required'] == true)) {
+      throw SubscriptionLimitException(
+        data['message']?.toString() ?? 'AI edit quota exceeded.',
+        metric: data['entitlement']?['metric']?.toString(),
+        limit: (data['entitlement']?['limit'] as num?)?.toInt(),
+        current: (data['entitlement']?['current'] as num?)?.toInt(),
+      );
+    }
 
-  static String _extractJson(String text) {
-    var clean = text.trim();
-    if (clean.contains('```json')) {
-      final start = clean.indexOf('```json') + 7;
-      final end = clean.lastIndexOf('```');
-      if (end > start) {
-        clean = clean.substring(start, end).trim();
-      }
-    } else if (clean.contains('```')) {
-      final start = clean.indexOf('```') + 3;
-      final end = clean.lastIndexOf('```');
-      if (end > start) {
-        clean = clean.substring(start, end).trim();
-      }
-    }
-    final firstBrace = clean.indexOf('{');
-    final lastBrace = clean.lastIndexOf('}');
-    if (firstBrace != -1 && lastBrace != -1 && lastBrace >= firstBrace) {
-      clean = clean.substring(firstBrace, lastBrace + 1);
-    }
-    return clean;
+    throw Exception(data['message']?.toString() ?? 'AI edit failed');
   }
 
   static Map<String, dynamic> applyOperationsToDoc(
@@ -701,116 +667,6 @@ class ApiClient {
     return copy;
   }
 
-  static Future<Map<String, dynamic>> callOpenRouterDirectly({
-    required String instruction,
-    Map<String, dynamic>? document,
-    String? targetSectionId,
-  }) async {
-    const systemPrompt = '''
-You are a precision website document editor.
-Your job is to translate a user's natural language edit instruction into a list of atomic operations on the website document.
-Supported operations:
-1. "update_component": { "type": "update_component", "section_id": "string", "props": { ... }, "styles": { ... } }
-2. "add_component": { "type": "add_component", "page_id": "page_home", "order": 2, "section": { "id": "sec_new_...", "component": "hero|products|features|faq|contact|gallery|testimonials", "props": { ... } } }
-3. "remove_component": { "type": "remove_component", "section_id": "string" }
-4. "move_component": { "type": "move_component", "section_id": "string", "new_order": 1 }
-5. "update_design_token": { "type": "update_design_token", "path": "colors.primary", "value": "#HEX" }
-
-COMPONENT SCHEMAS FOR "add_component":
-- "products": { "component": "products", "props": { "title": "Our Products", "subtitle": "Curated selection", "items": [ { "name": "Item 1", "price": "\$25.00", "description": "High quality description", "image": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600" } ] } }
-- "features": { "component": "features", "props": { "title": "Features", "subtitle": "Why choose us", "items": [ { "icon": "Sparkles", "title": "Feature 1", "description": "Details..." } ] } }
-- "faq": { "component": "faq", "props": { "title": "Frequently Asked Questions", "items": [ { "question": "Question?", "answer": "Answer..." } ] } }
-- "contact": { "component": "contact", "props": { "title": "Contact Us", "email": "info@example.com", "phone": "+1 234 567 890", "address": "123 Main St", "hours": "Mon-Fri 9am-6pm" } }
-- "hero": { "component": "hero", "props": { "headline": "Headline", "subheadline": "Subheadline", "ctaText": "Get Started", "ctaLink": "#" } }
-
-CRITICAL RULES:
-- Target stable IDs existing in the document.
-- Only modify requested elements; preserve all unrelated content.
-- When asked to add products, add a "products" component with realistic items, prices, descriptions, and images.
-- When asked to change color scheme (e.g. "make the site pink", "green theme", "dark mode"):
-  Emit "update_design_token" operations for all relevant tokens:
-  * "colors.background"
-  * "colors.surface"
-  * "colors.primary"
-  * "colors.accent"
-  * "colors.text.primary"
-- Respond with pure JSON only:
-{
-  "operations": [ ... ],
-  "summary": "Brief description of changes made"
-}
-''';
-
-    final userPrompt = StringBuffer()
-      ..writeln('User Instruction: $instruction');
-    if (targetSectionId != null) {
-      userPrompt.writeln('Target Section ID: $targetSectionId');
-    }
-    if (document != null) {
-      userPrompt.writeln(
-        '\nCurrent Website Document:\n${jsonEncode(document)}',
-      );
-    }
-
-    final response = await http
-        .post(
-          Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
-          headers: {
-            'Authorization': 'Bearer $openRouterApiKey',
-            'Content-Type': 'application/json',
-            'HTTP-Referer': 'https://ai-landing-page.xyz',
-            'X-Title': 'AI Landing Page',
-          },
-          body: jsonEncode({
-            'model': 'google/gemini-2.5-flash',
-            'models': [
-              'google/gemini-2.5-flash',
-              'google/gemini-2.5-flash-lite',
-              'nvidia/nemotron-3.5-lightning:free',
-            ],
-            'messages': [
-              {'role': 'system', 'content': systemPrompt},
-              {'role': 'user', 'content': userPrompt.toString()},
-            ],
-            'temperature': 0.3,
-            'max_tokens': 2500,
-          }),
-        )
-        .timeout(const Duration(seconds: 40));
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      final resData = jsonDecode(response.body) as Map<String, dynamic>;
-      final choices = resData['choices'] as List?;
-      final content = choices?[0]?['message']?['content'] as String? ?? '{}';
-
-      final cleanJson = _extractJson(content);
-      final parsed = jsonDecode(cleanJson) as Map<String, dynamic>;
-      final rawOps = (parsed['operations'] as List?) ?? [];
-      final operations = rawOps
-          .whereType<Map>()
-          .map((m) => Map<String, dynamic>.from(m))
-          .toList();
-      final summary = parsed['summary'] as String? ?? 'AI Edit applied';
-
-      final updatedDoc = document != null
-          ? applyOperationsToDoc(document, operations)
-          : null;
-
-      return {
-        'message': 'Website updated successfully via OpenRouter.',
-        'summary': summary,
-        'operations': operations,
-        'operations_applied': operations.length,
-        'document': updatedDoc,
-        'website': {'document': updatedDoc},
-      };
-    } else {
-      throw Exception(
-        'OpenRouter call failed (${response.statusCode}): ${response.body}',
-      );
-    }
-  }
-
   static Future<Map<String, dynamic>> generateWebsite({
     required String prompt,
     required String projectId,
@@ -854,13 +710,15 @@ CRITICAL RULES:
     String? tab,
     String? search,
   }) async {
-    final queryParameters = <String, String>{};
+    // The API pages at 20 by default; the app shows the whole catalog, so
+    // ask for it all at once (the API caps this at 100).
+    final queryParameters = <String, String>{'per_page': '100'};
     if (tab != null && tab.isNotEmpty) queryParameters['tab'] = tab;
     if (search != null && search.isNotEmpty) queryParameters['search'] = search;
 
-    final uri = Uri.parse('$baseUrl/api/v1/templates').replace(
-      queryParameters: queryParameters.isNotEmpty ? queryParameters : null,
-    );
+    final uri = Uri.parse(
+      '$baseUrl/api/v1/templates',
+    ).replace(queryParameters: queryParameters);
 
     final response = await http.get(uri, headers: await _headers());
 
@@ -903,19 +761,32 @@ CRITICAL RULES:
     }
   }
 
+  /// Whether the last [useTemplate] call translated the template's text into
+  /// the requested language (null when no language was asked for).
+  static bool? lastTemplateTranslated;
+
   static Future<Website> useTemplate({
     required String templateId,
     required String projectId,
     required String name,
+    Map<String, dynamic>? theme,
+    String? language,
   }) async {
+    lastTemplateTranslated = null;
     final response = await http.post(
       Uri.parse('$baseUrl/api/v1/templates/$templateId/use'),
       headers: await _headers(),
-      body: jsonEncode({'project_id': projectId, 'name': name}),
+      body: jsonEncode({
+        'project_id': projectId,
+        'name': name,
+        'theme': ?theme,
+        'language': ?language,
+      }),
     );
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      lastTemplateTranslated = data['translated'] as bool?;
       return Website.fromJson(data['website']);
     } else {
       if (data['error'] == 'subscription_limit_exceeded' ||
@@ -1588,7 +1459,9 @@ CRITICAL RULES:
           'message': message,
           if (rating != null) 'rating': rating,
           'metadata': {
-            'platform': Platform.isAndroid ? 'Android' : (Platform.isIOS ? 'iOS' : 'Other'),
+            'platform': Platform.isAndroid
+                ? 'Android'
+                : (Platform.isIOS ? 'iOS' : 'Other'),
             ...?metadata,
           },
         }),
@@ -1612,7 +1485,9 @@ CRITICAL RULES:
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final rawList = data['data'] as List<dynamic>? ?? [];
         final notifications = rawList
-            .map((item) => AppNotification.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => AppNotification.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
 
         return {

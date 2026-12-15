@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import { getSectionStyleProps, getHeadlineStyle } from '../styles/sectionStyles';
 
 interface GalleryItem {
@@ -8,6 +9,7 @@ interface GalleryItem {
 }
 
 interface GalleryProps {
+  variant?: string;
   props: {
     title?: string;
     subtitle?: string;
@@ -17,9 +19,11 @@ interface GalleryProps {
   styles?: Record<string, any>;
 }
 
-export const Gallery: React.FC<GalleryProps> = ({ props, styles = {} }) => {
+export const Gallery: React.FC<GalleryProps> = ({ variant, props, styles = {} }) => {
+  const isMosaic = variant === 'mosaic';
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const headerMargin =
     textAlign === 'left'
       ? '0 auto 2rem 0'
@@ -63,11 +67,12 @@ export const Gallery: React.FC<GalleryProps> = ({ props, styles = {} }) => {
           </div>
         )}
         <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-            gap: '1.25rem',
-          }}
+          className={isMosaic ? 'gallery-mosaic' : undefined}
+          style={
+            isMosaic
+              ? undefined
+              : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem' }
+          }
         >
           {items.map((img, idx) => (
             <div
@@ -76,7 +81,7 @@ export const Gallery: React.FC<GalleryProps> = ({ props, styles = {} }) => {
                 position: 'relative',
                 borderRadius: 'var(--radius-lg, 16px)',
                 overflow: 'hidden',
-                aspectRatio: '4 / 3',
+                aspectRatio: isMosaic ? undefined : '4 / 3',
                 boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
               }}
             >

@@ -1,0 +1,218 @@
+{
+  "template": {
+    "slug": "iris-lane-photography",
+    "name": "Iris Lane Photography",
+    "description": "Clean, image-first portfolio for photographers and videographers with packages, a gallery and an enquiry section.",
+    "industry": "Photographer Portfolio",
+    "badge": "✦ NOW BOOKING 2026",
+    "category": "creative",
+    "preview_image": "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80"
+  },
+  "document": {
+    "schema_version": 1,
+    "site": {
+      "name": "Iris Lane Photography",
+      "theme": {
+        "colors": {
+          "primary": "#1F1F1F",
+          "secondary": "#4A4A4A",
+          "accent": "#B08968",
+          "background": "#FAFAF8",
+          "surface": "#F2EFEA",
+          "text": {
+            "primary": "#1F1F1F",
+            "secondary": "#6B6B6B",
+            "inverse": "#FFFFFF"
+          }
+        },
+        "typography": {
+          "headingFamily": "Cormorant Garamond",
+          "bodyFamily": "Inter"
+        },
+        "spacing": {
+          "borderRadius": {
+            "small": "0px",
+            "medium": "2px",
+            "large": "2px"
+          }
+        }
+      },
+      "settings": {
+        "language": "en"
+      }
+    },
+    "navigation": {
+      "logo": {
+        "text": "Iris Lane Photography"
+      },
+      "items": [
+        {
+          "label": "Portfolio",
+          "href": "#gallery"
+        },
+        {
+          "label": "Packages",
+          "href": "#packages"
+        },
+        {
+          "label": "About",
+          "href": "#about"
+        },
+        {
+          "label": "Enquire",
+          "href": "#contact",
+          "type": "button"
+        }
+      ]
+    },
+    "pages": [
+      {
+        "id": "page_home",
+        "slug": "/",
+        "title": "Home",
+        "seo": {
+          "title": "Iris Lane Photography | Wedding and portrait photographer",
+          "description": "Clean, image-first portfolio for photographers and videographers with packages, a gallery and an enquiry section."
+        },
+        "sections": [
+          {
+            "id": "sec_photo_hero",
+            "component": "hero",
+            "props": {
+              "badge": "Weddings · Portraits · Families",
+              "headline": "Photos that feel\nlike the moment did.",
+              "subheadline": "Relaxed, natural photography for weddings, couples and families. Fewer stiff poses, more real moments.",
+              "ctaText": "Check my availability",
+              "ctaLink": "#contact",
+              "secondaryCtaText": "View portfolio",
+              "secondaryCtaLink": "#gallery"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "variant": "minimal",
+            "order": 0
+          },
+          {
+            "id": "sec_photo_gallery",
+            "component": "gallery",
+            "props": {
+              "title": "Recent work",
+              "items": [
+                {
+                  "src": "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Garden wedding",
+                  "alt": "Wedding bouquet"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Portrait session",
+                  "alt": "Smiling woman portrait"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Headshots",
+                  "alt": "Man portrait"
+                },
+                {
+                  "src": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+                  "caption": "Elopement location",
+                  "alt": "Mountain valley at sunrise"
+                }
+              ]
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 1,
+            "variant": "mosaic"
+          },
+          {
+            "id": "sec_photo_about",
+            "component": "about",
+            "props": {
+              "headline": "Hi, I'm Iris",
+              "description": "I've photographed over 200 weddings and countless family afternoons. My job is to make you forget the camera so your photos look like you.",
+              "highlights": [
+                "Based in Springfield, travels anywhere",
+                "Photos delivered within 4 weeks",
+                "Fully insured"
+              ],
+              "image": {
+                "src": "https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=900&q=80",
+                "alt": "Vintage camera and printed photos"
+              }
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 2,
+            "variant": "image_right"
+          },
+          {
+            "id": "sec_photo_packages",
+            "component": "products",
+            "props": {
+              "title": "Packages",
+              "subtitle": "Every package includes an online gallery and full printing rights.",
+              "items": [
+                {
+                  "name": "Portrait session",
+                  "price": "$350",
+                  "description": "1 hour, one location, 40+ edited photos."
+                },
+                {
+                  "name": "Family session",
+                  "price": "$450",
+                  "description": "90 minutes at home or outdoors, 60+ edited photos."
+                },
+                {
+                  "name": "Wedding day",
+                  "price": "from $2,400",
+                  "description": "8 hours of coverage, a second shooter and 500+ edited photos."
+                }
+              ]
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 3,
+            "variant": "menu"
+          },
+          {
+            "id": "sec_photo_contact",
+            "component": "contact",
+            "props": {
+              "title": "Let's talk about your day",
+              "description": "Send me your date and a few details. I reply within 24 hours.",
+              "phone": "(555) 013-9087",
+              "email": "hello@irislane.example",
+              "address": "Studio visits by appointment"
+            },
+            "styles": {
+              "background": "default"
+            },
+            "visible": true,
+            "order": 4
+          },
+          {
+            "id": "sec_photo_footer",
+            "component": "footer",
+            "props": {
+              "copyright": "© 2026 Iris Lane Photography"
+            },
+            "styles": {
+              "background": "surface"
+            },
+            "visible": true,
+            "order": 5
+          }
+        ]
+      }
+    ]
+  }
+}

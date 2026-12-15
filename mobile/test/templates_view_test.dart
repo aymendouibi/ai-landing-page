@@ -259,45 +259,41 @@ void main() {
       );
     });
 
-    testWidgets('TemplateCard renders template details, headline, CTA button, and Preview trigger', (tester) async {
+    testWidgets('TemplateGridCard shows the mock site, name and industry and opens the preview', (tester) async {
       var previewTapped = false;
 
       await tester.pumpWidget(
         buildTestWidget(
-          TemplateCard(
-            template: sampleTemplate,
-            isLocked: false,
-            onPreview: () => previewTapped = true,
+          SizedBox(
+            width: 180,
+            child: TemplateGridCard(
+              template: sampleTemplate,
+              onTap: () => previewTapped = true,
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text("EDITOR'S PICK"), findsOneWidget);
       expect(find.text('Lumen Coffee'), findsWidgets);
       expect(find.text('Good coffee.\nBetter mornings.'), findsOneWidget);
-      expect(find.text('Explore our coffee'), findsOneWidget);
       expect(find.text('Food & drink'), findsOneWidget);
-      expect(find.text('Preview'), findsOneWidget);
-      expect(
-        find.text('Warm minimalist roastery with subscription-ready structure.'),
-        findsOneWidget,
-      );
 
-      // Tap Preview button
-      await tester.tap(find.text('Preview'));
+      await tester.tap(find.text('Food & drink'));
       await tester.pumpAndSettle();
       expect(previewTapped, isTrue);
     });
 
-    testWidgets('TemplateCard displays PRO lock badge when isLocked is true', (tester) async {
+    testWidgets('TemplateGridCard displays PRO lock badge when isLocked is true', (tester) async {
       await tester.pumpWidget(
         buildTestWidget(
-          TemplateCard(
-            template: sampleProTemplate,
-            isLocked: true,
-            onPreview: () {},
-            onUse: () {},
+          SizedBox(
+            width: 180,
+            child: TemplateGridCard(
+              template: sampleProTemplate,
+              isLocked: true,
+              onTap: () {},
+            ),
           ),
         ),
       );
@@ -307,28 +303,22 @@ void main() {
       expect(find.byIcon(LucideIcons.lock), findsOneWidget);
     });
 
-    testWidgets('TemplateCard renders long badge on narrow width without overflowing', (tester) async {
-      tester.view.physicalSize = const Size(320, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      final longBadgeTemplate = {
-        'id': 'template_long_badge',
+    testWidgets('TemplateGridCard with long text fits a narrow column', (tester) async {
+      final longTemplate = {
+        'id': 'template_long',
         'name': 'Extremely Long Template Name For High Reliability',
         'industry': 'Enterprise Level Cybersecurity Architecture',
-        'badge': '✦ CLINICAL METABOLIC INTELLIGENCE · YC S25 LAUNCH',
-        'headline': 'Next-Gen Performance',
-        'is_pro': true,
+        'headline': 'Next-Gen Performance for every team that ships every single day',
       };
 
       await tester.pumpWidget(
         buildTestWidget(
-          SingleChildScrollView(
-            child: TemplateCard(
-              template: longBadgeTemplate,
+          SizedBox(
+            width: 150,
+            child: TemplateGridCard(
+              template: longTemplate,
               isLocked: true,
-              onPreview: () {},
-              onUse: () {},
+              onTap: () {},
             ),
           ),
         ),
@@ -337,6 +327,64 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    for (final variant in ['fullbleed', 'split_image', 'split_reverse', 'minimal', 'centered']) {
+      testWidgets('TemplateGridCard draws the $variant layout in a narrow column', (tester) async {
+        final template = {
+          'id': 'template_$variant',
+          'name': 'Fade & Co. Barbers and Grooming Lounge',
+          'industry': 'Barbershop',
+          'active_version': {
+            'document': {
+              'site': {
+                'theme': {
+                  'colors': {'primary': '#C8A24A', 'background': '#111111'},
+                  'typography': {'headingFamily': 'Oswald', 'headingCase': 'upper'},
+                  'spacing': {'borderRadius': {'large': '2px'}},
+                },
+              },
+              'pages': [
+                {
+                  'sections': [
+                    {
+                      'component': 'hero',
+                      'variant': variant,
+                      'props': {
+                        'headline': 'Sharp cuts.\nNo waiting around, ever, at any time of day',
+                        'image': {'src': 'https://example.com/hero.jpg'},
+                      },
+                    },
+                    {
+                      'component': 'gallery',
+                      'props': {
+                        'items': [
+                          {'src': 'https://example.com/1.jpg'},
+                          {'src': 'https://example.com/2.jpg'},
+                          {'src': 'https://example.com/3.jpg'},
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        };
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            SizedBox(
+              width: 150,
+              child: TemplateGridCard(template: template, onTap: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('SHARP CUTS.'), findsOneWidget, reason: 'headingCase upper');
+      });
+    }
 
     testWidgets('TemplatesView renders complete view with all modular parts', (tester) async {
       tester.view.physicalSize = const Size(800, 2400);
@@ -354,7 +402,7 @@ void main() {
       expect(find.byType(TemplatesSearchBar), findsOneWidget);
       expect(find.byType(TemplatesCategoryTabs), findsOneWidget);
       expect(find.byType(TemplatesSectionHeader), findsOneWidget);
-      expect(find.byType(TemplateCard), findsWidgets);
+      expect(find.byType(TemplateCard), findsNWidgets(2));
       expect(find.byType(TemplatesFooterQuote), findsOneWidget);
     });
   });

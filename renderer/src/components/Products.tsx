@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDefaultAlign } from '../engine/siteStyle';
 import { getSectionStyleProps, getHeadlineStyle } from '../styles/sectionStyles';
 
 interface ProductItem {
@@ -19,9 +20,10 @@ interface ProductsProps {
   styles?: Record<string, any>;
 }
 
-export const Products: React.FC<ProductsProps> = ({ props, styles = {} }) => {
+export const Products: React.FC<ProductsProps> = ({ variant, props, styles = {} }) => {
   const { bgClass, textAlign: rawAlign } = getSectionStyleProps(styles, props);
-  const textAlign = rawAlign !== 'inherit' ? rawAlign : 'center';
+  const defaultAlign = useDefaultAlign();
+  const textAlign = rawAlign !== 'inherit' ? rawAlign : defaultAlign;
   const headerMargin =
     textAlign === 'left'
       ? '0 auto 2.5rem 0'
@@ -74,64 +76,58 @@ export const Products: React.FC<ProductsProps> = ({ props, styles = {} }) => {
             )}
           </div>
         )}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '1.5rem',
-          }}
-        >
-          {items.map((item, idx) => (
-            <div
-              key={idx}
-              style={{
-                background: '#FFFFFF',
-                borderRadius: 'var(--radius-lg, 16px)',
-                overflow: 'hidden',
-                border: '1px solid #E2E8F0',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              {item.image && (
-                <div style={{ height: '180px', overflow: 'hidden' }}>
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
+        {variant === 'menu' ? (
+          // Price list: name, dotted leader, price. Suits menus and service lists.
+          <div className="menu-list">
+            {items.map((item, idx) => (
+              <div key={idx} className="menu-item">
+                <div className="menu-item-head">
+                  <h3>{item.name}</h3>
+                  <span className="menu-item-dots" />
+                  {item.price && <span className="menu-item-price">{item.price}</span>}
                 </div>
-              )}
-              <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.5rem' }}>
-                  <h3 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#0F172A' }}>{item.name}</h3>
-                  {item.price && <span style={{ fontWeight: 700, color: 'var(--color-primary, #B85028)' }}>{item.price}</span>}
-                </div>
-                {item.description && (
-                  <p style={{ fontSize: '0.9rem', color: '#64748B', lineHeight: 1.5, flex: 1, marginBottom: '1rem' }}>
-                    {item.description}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  style={{
-                    padding: '0.5rem 1rem',
-                    borderRadius: '8px',
-                    border: '1px solid #CBD5E1',
-                    background: '#F8FAFC',
-                    color: '#0F172A',
-                    fontWeight: 600,
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  View Details
-                </button>
+                {item.description && <p>{item.description}</p>}
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gap: '1.5rem',
+            }}
+          >
+            {items.map((item, idx) => (
+              <div
+                key={idx}
+                className="card"
+                style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', textAlign: 'left' }}
+              >
+                {item.image && (
+                  <div style={{ height: '180px', overflow: 'hidden' }}>
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  </div>
+                )}
+                <div style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.75rem', marginBottom: '0.5rem' }}>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 600 }}>{item.name}</h3>
+                    {item.price && <span style={{ fontWeight: 700, color: 'var(--color-primary)', whiteSpace: 'nowrap' }}>{item.price}</span>}
+                  </div>
+                  {item.description && (
+                    <p className="text-body" style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
